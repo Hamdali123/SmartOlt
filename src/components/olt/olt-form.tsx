@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -20,8 +21,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { useFirestore } from '@/firebase';
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { useFirestore, type WithId } from '@/firebase';
+import { addDoc, collection, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import type { Olt } from '@/lib/definitions';
@@ -41,11 +42,14 @@ type OltFormValues = z.infer<typeof oltSchema>;
 
 interface OltFormProps {
   onFinished: () => void;
+  olt?: WithId<Olt> | null;
 }
 
-export function OltForm({ onFinished }: OltFormProps) {
+export function OltForm({ onFinished, olt }: OltFormProps) {
   const firestore = useFirestore();
   const { toast } = useToast();
+  const isEditMode = !!olt;
+
   const form = useForm<OltFormValues>({
     resolver: zodResolver(oltSchema),
     defaultValues: {
@@ -58,41 +62,79 @@ export function OltForm({ onFinished }: OltFormProps) {
     },
   });
 
+  useEffect(() => {
+    if (isEditMode && olt) {
+      form.reset(olt);
+    } else {
+        form.reset({
+            name: '',
+            ipAddress: '',
+            snmpCommunity: 'public',
+            brand: 'Huawei',
+            status: 'Online',
+            location: '',
+        });
+    }
+  }, [olt, isEditMode, form]);
+
   const { isSubmitting } = form.formState;
 
   const onSubmit = async (values: OltFormValues) => {
     if (!firestore) return;
-
-    const oltData: Omit<Olt, 'id'> & { createdAt: any } = {
-      ...values,
-      createdAt: serverTimestamp(),
-    };
     
-    addDoc(collection(firestore, 'olts'), oltData)
-      .then(() => {
-        toast({
-          title: 'OLT Added',
-          description: `OLT "${values.name}" has been successfully registered.`,
-        });
-        onFinished();
-      })
-      .catch((error) => {
-        console.error('Error adding OLT:', error);
+    if (isEditMode && olt) {
+        // Update existing OLT
+        const oltRef = doc(firestore, 'olts', olt.id);
+        const updateData = { ...values, updatedAt: serverTimestamp() };
 
-        const contextualError = new FirestorePermissionError({
-          path: 'olts',
-          operation: 'create',
-          requestResourceData: oltData,
-        });
+        updateDoc(oltRef, updateData)
+            .then(() => {
+                toast({
+                    title: 'OLT Updated',
+                    description: `OLT "${values.name}" has been successfully updated.`,
+                });
+                onFinished();
+            })
+            .catch(() => {
+                const contextualError = new FirestorePermissionError({
+                    path: oltRef.path,
+                    operation: 'update',
+                    requestResourceData: updateData,
+                });
+                errorEmitter.emit('permission-error', contextualError);
+                toast({
+                    variant: 'destructive',
+                    title: 'Error',
+                    description: 'Failed to update OLT.',
+                });
+            });
 
-        errorEmitter.emit('permission-error', contextualError);
+    } else {
+        // Create new OLT
+        const oltData = { ...values, createdAt: serverTimestamp() };
         
-        toast({
-          variant: 'destructive',
-          title: 'Error',
-          description: 'Failed to add OLT. You may not have the required permissions.',
+        addDoc(collection(firestore, 'olts'), oltData)
+        .then(() => {
+            toast({
+            title: 'OLT Added',
+            description: `OLT "${values.name}" has been successfully registered.`,
+            });
+            onFinished();
+        })
+        .catch((error) => {
+            const contextualError = new FirestorePermissionError({
+            path: 'olts',
+            operation: 'create',
+            requestResourceData: oltData,
+            });
+            errorEmitter.emit('permission-error', contextualError);
+            toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'Failed to add OLT. You may not have the required permissions.',
+            });
         });
-      });
+    }
   };
 
   return (
@@ -195,10 +237,10 @@ export function OltForm({ onFinished }: OltFormProps) {
             </FormItem>
           )}
         />
-        <div className="flex justify-end">
+        <div className="flex justify-end pt-2">
           <Button type="submit" disabled={isSubmitting}>
             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {isSubmitting ? 'Saving...' : 'Save OLT'}
+            {isSubmitting ? 'Saving...' : (isEditMode ? 'Save Changes' : 'Save OLT')}
           </Button>
         </div>
       </form>

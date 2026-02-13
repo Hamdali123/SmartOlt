@@ -57,7 +57,8 @@ const getStatusBadge = (status: Olt['status']) => {
 };
 
 export default function OltPage() {
-  const [isAddDialogOpen, setAddDialogOpen] = useState(false);
+  const [isFormOpen, setFormOpen] = useState(false);
+  const [oltToEdit, setOltToEdit] = useState<WithId<Olt> | null>(null);
   const [oltToDelete, setOltToDelete] = useState<WithId<Olt> | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -73,6 +74,16 @@ export default function OltPage() {
   const { data: olts, isLoading } = useCollection<Olt>(oltsQuery);
 
   const canManage = role === 'Admin' || role === 'Technician';
+
+  const handleOpenAddForm = () => {
+    setOltToEdit(null);
+    setFormOpen(true);
+  };
+
+  const handleOpenEditForm = (olt: WithId<Olt>) => {
+    setOltToEdit(olt);
+    setFormOpen(true);
+  };
 
   const handleDeleteOlt = () => {
     if (!firestore || !oltToDelete) return;
@@ -117,7 +128,7 @@ export default function OltPage() {
               </CardDescription>
             </div>
             {canManage && (
-              <Button size="sm" className="gap-1" onClick={() => setAddDialogOpen(true)}>
+              <Button size="sm" className="gap-1" onClick={handleOpenAddForm}>
                 <PlusCircle className="h-4 w-4" />
                 Add OLT
               </Button>
@@ -170,7 +181,7 @@ export default function OltPage() {
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                            <DropdownMenuItem>Edit</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleOpenEditForm(olt)}>Edit</DropdownMenuItem>
                             {role === 'Admin' && <DropdownMenuItem className="text-destructive" onClick={() => setOltToDelete(olt)}>Delete</DropdownMenuItem>}
                           </DropdownMenuContent>
                         </DropdownMenu>
@@ -192,16 +203,15 @@ export default function OltPage() {
         </CardContent>
       </Card>
       
-      {/* Add OLT Dialog */}
-      <Dialog open={isAddDialogOpen} onOpenChange={setAddDialogOpen}>
+      <Dialog open={isFormOpen} onOpenChange={setFormOpen}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
-            <DialogTitle>Add New OLT</DialogTitle>
+            <DialogTitle>{oltToEdit ? 'Edit OLT' : 'Add New OLT'}</DialogTitle>
             <DialogDescription>
-              Fill in the details below to register a new OLT.
+             {oltToEdit ? 'Update the details for this OLT.' : 'Fill in the details below to register a new OLT.'}
             </DialogDescription>
           </DialogHeader>
-          <OltForm onFinished={() => setAddDialogOpen(false)} />
+          <OltForm onFinished={() => setFormOpen(false)} olt={oltToEdit} />
         </DialogContent>
       </Dialog>
 
