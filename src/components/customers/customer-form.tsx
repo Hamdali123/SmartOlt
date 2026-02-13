@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect } from 'react';
+import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -24,12 +25,13 @@ import { Button } from '@/components/ui/button';
 import { useFirestore, useCollection, useMemoFirebase, type WithId, useUser } from '@/firebase';
 import { addDoc, collection, doc, serverTimestamp, Timestamp, updateDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2 } from 'lucide-react';
+import { AlertCircle, Loader2 } from 'lucide-react';
 import type { Customer, InternetPackage } from '@/lib/definitions';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { Textarea } from '../ui/textarea';
 import { format } from 'date-fns';
+import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 
 
 const customerSchema = z.object({
@@ -108,6 +110,23 @@ export function CustomerForm({ onFinished, customer }: CustomerFormProps) {
 
 
   const { isSubmitting } = form.formState;
+
+  if (!isEditMode && !isLoadingPackages && (!packages || packages.filter(p => p.isActive).length === 0)) {
+     return (
+        <div className="space-y-4 text-center">
+            <Alert>
+                <AlertCircle className="h-4 w-4" />
+                <AlertTitle className="text-left">No Active Packages Found</AlertTitle>
+                <AlertDescription className="text-left">
+                    Please add and activate an internet package before registering a new customer.
+                </AlertDescription>
+            </Alert>
+            <Button asChild variant="outline" onClick={onFinished}>
+                <Link href="/dashboard/packages">Go to Packages</Link>
+            </Button>
+        </div>
+    )
+  }
 
   const onSubmit = async (values: CustomerFormValues) => {
     if (!firestore) return;

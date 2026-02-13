@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -24,10 +25,11 @@ import {
 import { useFirestore, useCollection, useMemoFirebase, type WithId } from '@/firebase';
 import { addDoc, collection, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2 } from 'lucide-react';
+import { AlertCircle, Loader2 } from 'lucide-react';
 import type { Onu, Olt } from '@/lib/definitions';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 
 const onuSchema = z.object({
   serialNumber: z.string().min(1, 'Serial number is required'),
@@ -77,6 +79,23 @@ export function OnuForm({ onFinished, onu }: OnuFormProps) {
 
 
   const { isSubmitting } = form.formState;
+
+  if (!isEditMode && !isLoadingOlts && (!olts || olts.length === 0)) {
+    return (
+        <div className="space-y-4 text-center">
+            <Alert>
+                <AlertCircle className="h-4 w-4" />
+                <AlertTitle className="text-left">No OLTs Found</AlertTitle>
+                <AlertDescription className="text-left">
+                    You must register an OLT before you can add an ONU.
+                </AlertDescription>
+            </Alert>
+            <Button asChild variant="outline" onClick={onFinished}>
+                <Link href="/dashboard/olt">Go to OLT Management</Link>
+            </Button>
+        </div>
+    )
+  }
 
   const onSubmit = async (values: OnuFormValues) => {
     if (!firestore) return;
