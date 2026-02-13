@@ -14,7 +14,8 @@ import { Label } from '@/components/ui/label';
 import { Logo } from '@/components/icons';
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAuth, useUser, initiateEmailSignIn } from '@/firebase';
+import { useAuth, useUser } from '@/firebase';
+import { signInWithEmailAndPassword } from 'firebase/auth';
 import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
@@ -24,7 +25,7 @@ export default function LoginPage() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
   const auth = useAuth();
-  const { user, isUserLoading, userError } = useUser();
+  const { user, isUserLoading } = useUser();
   const router = useRouter();
   const { toast } = useToast();
 
@@ -34,21 +35,21 @@ export default function LoginPage() {
     }
   }, [user, isUserLoading, router]);
   
-  useEffect(() => {
-    if (userError) {
-      toast({
-        variant: "destructive",
-        title: "Login Failed",
-        description: "Invalid email or password. Please try again.",
-      });
-      setIsLoggingIn(false);
-    }
-  }, [userError, toast]);
-
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoggingIn(true);
-    initiateEmailSignIn(auth, email, password);
+    signInWithEmailAndPassword(auth, email, password)
+        .catch(() => {
+            // On failure, show a toast and reset the UI.
+            toast({
+                variant: "destructive",
+                title: "Login Failed",
+                description: "Invalid email or password. Please try again.",
+            });
+            setIsLoggingIn(false);
+        });
+    // On success, the onAuthStateChanged listener in FirebaseProvider will trigger
+    // the useEffect above to redirect to the dashboard.
   };
   
   if (isUserLoading || (!isUserLoading && user)) {
