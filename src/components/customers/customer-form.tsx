@@ -12,13 +12,20 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { useFirestore, type WithId } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, type WithId } from '@/firebase';
 import { addDoc, collection, doc, serverTimestamp, Timestamp, updateDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
-import type { Customer } from '@/lib/definitions';
+import type { Customer, InternetPackage } from '@/lib/definitions';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { Textarea } from '../ui/textarea';
@@ -32,7 +39,7 @@ const customerSchema = z.object({
   contactPhone: z.string().optional(),
   pppoeUsername: z.string().min(1, 'PPPoE Username is required'),
   pppoePassword: z.string().min(6, 'PPPoE Password must be at least 6 characters').optional().or(z.literal('')),
-  internetPackageId: z.string().min(1, 'Package ID is required'),
+  internetPackageId: z.string().min(1, 'An internet package is required.'),
   installationDate: z.string().min(1, 'Installation date is required'),
 });
 
@@ -48,6 +55,10 @@ export function CustomerForm({ onFinished, customer }: CustomerFormProps) {
   const { toast } = useToast();
   const isEditMode = !!customer;
 
+  const packagesQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'internetPackages') : null), [firestore]);
+  const { data: packages, isLoading: isLoadingPackages } = useCollection<InternetPackage>(packagesQuery);
+
+
   const form = useForm<CustomerFormValues>({
     resolver: zodResolver(customerSchema),
     defaultValues: {
@@ -57,7 +68,7 @@ export function CustomerForm({ onFinished, customer }: CustomerFormProps) {
       contactPhone: '',
       pppoeUsername: '',
       pppoePassword: '',
-      internetPackageId: 'basic-50mb', // Consider making this dynamic
+      internetPackageId: '',
       installationDate: new Date().toISOString().split('T')[0],
     },
   });
@@ -82,7 +93,7 @@ export function CustomerForm({ onFinished, customer }: CustomerFormProps) {
         contactPhone: '',
         pppoeUsername: '',
         pppoePassword: '',
-        internetPackageId: 'basic-50mb',
+        internetPackageId: '',
         installationDate: new Date().toISOString().split('T')[0],
       });
     }
@@ -93,6 +104,8 @@ export function CustomerForm({ onFinished, customer }: CustomerFormProps) {
 
   const onSubmit = async (values: CustomerFormValues) => {
     if (!firestore) return;
+    
+    const selectedPackage = packages?.find(p => p.id === values.internetPackageId);
 
     if (isEditMode && customer) {
       // Update existing customer
@@ -101,6 +114,7 @@ export function CustomerForm({ onFinished, customer }: CustomerFormProps) {
       const { pppoePassword, ...restValues } = values;
       const updateData: any = {
         ...restValues,
+        internetPackageName: selectedPackage?.name, // Denormalize name
         installationDate: Timestamp.fromDate(new Date(values.installationDate)),
         updatedAt: serverTimestamp()
       };
@@ -137,6 +151,7 @@ export function CustomerForm({ onFinished, customer }: CustomerFormProps) {
       const customerData = {
         ...restValues,
         pppoePassword,
+        internetPackageName: selectedPackage?.name, // Denormalize name
         status: 'Active',
         installationDate: Timestamp.fromDate(new Date(values.installationDate)),
         createdAt: serverTimestamp(),
@@ -210,6 +225,28 @@ export function CustomerForm({ onFinished, customer }: CustomerFormProps) {
         />
         <FormField
           control={form.control}
+          name="internetPackageId"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Internet Package</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isLoadingPackages}>
+                <FormControl>
+                  <SelectTrigger>
+                    <SelectValue placeholder={isLoadingPackages ? "Loading packages..." : "Select a package"} />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  {packages?.map(pkg => (
+                    <SelectItem key={pkg.id} value={pkg.id}>{pkg.name} ({pkg.speedDownloadMbps}Mbps)</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
           name="pppoeUsername"
           render={({ field }) => (
             <FormItem>
@@ -248,7 +285,7 @@ export function CustomerForm({ onFinished, customer }: CustomerFormProps) {
           )}
         />
         <div className="flex justify-end pt-2">
-          <Button type="submit" disabled={isSubmitting}>
+          <Button type="submit" disabled={isSubmitting || isLoadingPackages}>
             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {isSubmitting ? 'Saving...' : (isEditMode ? 'Save Changes' : 'Save Customer')}
           </Button>

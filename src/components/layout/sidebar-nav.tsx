@@ -10,6 +10,7 @@ import {
   DollarSign,
   BrainCircuit,
   Settings,
+  Package as PackageIcon,
 } from 'lucide-react';
 
 import {
@@ -27,6 +28,7 @@ const navItems = [
   { href: '/dashboard/olt', icon: TowerControl, label: 'OLT Management', roles: ['Admin', 'Technician'] },
   { href: '/dashboard/onu', icon: Wifi, label: 'ONU Management', roles: ['Admin', 'Technician'] },
   { href: '/dashboard/customers', icon: Users, label: 'Customers', roles: ['Admin', 'Technician'] },
+  { href: '/dashboard/packages', icon: PackageIcon, label: 'Packages', roles: ['Admin'] },
   { href: '/dashboard/billing', icon: DollarSign, label: 'Billing', roles: ['Admin', 'Customer'] },
   { href: '/dashboard/monitoring', icon: BrainCircuit, label: 'Predictive Monitoring', roles: ['Admin', 'Technician'] },
   { href: '/dashboard/settings', icon: Settings, label: 'Settings', roles: ['Admin', 'Technician', 'Customer'] },
@@ -36,7 +38,7 @@ export function SidebarNav() {
   const pathname = usePathname();
   const { role } = useUser();
 
-  const visibleNavItems = navItems.filter(item => role && item.roles.includes(role));
+  const visibleNavItems = navItems.filter(item => role && item.roles.includes(item.role));
 
   return (
     <Sidebar>

@@ -37,6 +37,7 @@ export type Customer = {
   contactEmail: string;
   contactPhone?: string;
   internetPackageId: string;
+  internetPackageName?: string; // Denormalized for display
   status: 'Active' | 'Suspended' | 'Deactivated';
   pppoeUsername: string;
   pppoePassword?: string;
@@ -56,6 +57,7 @@ export type Invoice = {
   dueDate: Timestamp;
   status: 'Paid' | 'Unpaid' | 'Overdue';
   paidDate?: Timestamp;
+  createdAt: Timestamp;
   updatedAt?: Timestamp;
 };
 
@@ -79,4 +81,6 @@ export type InternetPackage = {
   price: number;
   isActive: boolean;
   pppoeProfileName?: string;
+  createdAt: Timestamp;
+  updatedAt?: Timestamp;
 };
