@@ -7,9 +7,9 @@ import {
   Users,
   Wifi,
   TowerControl,
-  Cable,
   DollarSign,
   BrainCircuit,
+  Settings,
 } from 'lucide-react';
 
 import {
@@ -20,16 +20,15 @@ import {
   SidebarMenuButton,
 } from '@/components/ui/sidebar';
 import { Logo } from '@/components/icons';
-import { cn } from '@/lib/utils';
-
 
 const navItems = [
   { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-  { href: '/olt', icon: TowerControl, label: 'OLT Management' },
-  { href: '/onu', icon: Wifi, label: 'ONU Management' },
-  { href: '/customers', icon: Users, label: 'Customers' },
-  { href: '/billing', icon: DollarSign, label: 'Billing' },
-  { href: '/monitoring', icon: BrainCircuit, label: 'Predictive Monitoring' },
+  { href: '/dashboard/olt', icon: TowerControl, label: 'OLT Management' },
+  { href: '/dashboard/onu', icon: Wifi, label: 'ONU Management' },
+  { href: '/dashboard/customers', icon: Users, label: 'Customers' },
+  { href: '/dashboard/billing', icon: DollarSign, label: 'Billing' },
+  { href: '/dashboard/monitoring', icon: BrainCircuit, label: 'Predictive Monitoring' },
+  { href: '/dashboard/settings', icon: Settings, label: 'Settings' },
 ];
 
 export function SidebarNav() {

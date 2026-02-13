@@ -2,17 +2,10 @@
 
 import Link from 'next/link';
 import {
-  Bell,
-  Home,
-  LineChart,
-  Package,
-  Package2,
-  PanelLeft,
   Search,
-  ShoppingCart,
-  Users2,
 } from 'lucide-react';
 import { usePathname } from 'next/navigation';
+import React from 'react';
 
 import {
   Breadcrumb,
@@ -32,34 +25,38 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import Image from 'next/image';
 import { SidebarTrigger } from '../ui/sidebar';
 
-function getBreadcrumb(pathname: string) {
-    const parts = pathname.split('/').filter(Boolean);
-    const breadcrumb = parts.length > 0 ? parts[0] : 'Dashboard';
-    return breadcrumb.charAt(0).toUpperCase() + breadcrumb.slice(1);
-}
-
 export function Header() {
   const pathname = usePathname();
-  const pageTitle = getBreadcrumb(pathname);
+  const pathParts = pathname.split('/').filter(Boolean);
+  const isDashboardSubpage = pathParts.length > 1 && pathParts[0] === 'dashboard';
+  const pageTitle = isDashboardSubpage ? pathParts[pathParts.length - 1].charAt(0).toUpperCase() + pathParts[pathParts.length - 1].slice(1) : 'Dashboard';
+
 
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-background/80 px-4 backdrop-blur-sm sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6">
        <SidebarTrigger className="sm:hidden" />
       <Breadcrumb className="hidden md:flex">
         <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbLink asChild>
-              <Link href="/dashboard">Dashboard</Link>
-            </BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbPage>{pageTitle}</BreadcrumbPage>
-          </BreadcrumbItem>
+          {isDashboardSubpage ? (
+            <>
+              <BreadcrumbItem>
+                <BreadcrumbLink asChild>
+                  <Link href="/dashboard">Dashboard</Link>
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
+                <BreadcrumbPage>{pageTitle}</BreadcrumbPage>
+              </BreadcrumbItem>
+            </>
+          ) : (
+            <BreadcrumbItem>
+              <BreadcrumbPage>Dashboard</BreadcrumbPage>
+            </BreadcrumbItem>
+          )}
         </BreadcrumbList>
       </Breadcrumb>
       <div className="relative ml-auto flex-1 md:grow-0">
