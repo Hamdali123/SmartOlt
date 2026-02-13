@@ -9,23 +9,57 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import { initializeApp, getApps, getApp } from 'firebase/app';
+import { getFirestore, collection, getDocs, query, where } from 'firebase/firestore';
+import { firebaseConfig } from '@/firebase/config';
+
+// Server-side Firestore initialization
+function getDb() {
+    if (!getApps().length) {
+        initializeApp(firebaseConfig);
+    }
+    return getFirestore(getApp());
+}
+
+const getNetworkHealthSummary = ai.defineTool(
+  {
+    name: 'getNetworkHealthSummary',
+    description: 'Retrieves a summary of the current network health from the database, including ONU statuses and active alarms. Use this as the primary source of information for the prediction.',
+    outputSchema: z.object({
+        totalOnus: z.number(),
+        offlineOnus: z.number(),
+        activeAlarms: z.array(z.string()),
+    }),
+  },
+  async () => {
+    const firestore = getDb();
+    const onusRef = collection(firestore, 'onus');
+    const alarmsRef = collection(firestore, 'networkAlarms');
+
+    const [onusSnapshot, alarmsSnapshot] = await Promise.all([
+        getDocs(onusRef),
+        getDocs(query(alarmsRef, where('status', '==', 'Active'))),
+    ]);
+
+    const totalOnus = onusSnapshot.size;
+    const offlineOnus = onusSnapshot.docs.filter(doc => doc.data().status === 'Offline').length;
+
+    const activeAlarms = alarmsSnapshot.docs.map(doc => doc.data().message as string);
+
+    return {
+        totalOnus,
+        offlineOnus,
+        activeAlarms,
+    };
+  }
+);
+
 
 const PredictNetworkOutageInputSchema = z.object({
-  currentOnuStatus: z
+  additionalObservations: z
     .string()
-    .describe('Detailed current status of ONUs, including any anomalies or offline devices.'),
-  currentTrafficData: z
-    .string()
-    .describe('Current network traffic patterns and volume, e.g., "High utilization on core links".'),
-  currentBandwidthUsage: z
-    .string()
-    .describe('Current bandwidth consumption across the network, e.g., "Peak usage at 90% of capacity".'),
-  historicalOutageData: z
-    .string()
-    .describe('Summary of past outage events, their causes, and resolutions, e.g., "Last month, a power surge caused 10 ONUs to go offline in Area A."),
-  historicalPerformanceData: z
-    .string()
-    .describe('Summary of historical network performance metrics like average latency, uptime, and common issues.'),
+    .optional()
+    .describe('Any additional observations from the user that might be relevant, e.g., "There was a thunderstorm in Area B this morning."'),
 });
 export type PredictNetworkOutageInput = z.infer<typeof PredictNetworkOutageInputSchema>;
 
@@ -58,29 +92,19 @@ export async function predictNetworkOutage(
 
 const predictNetworkOutagePrompt = ai.definePrompt({
   name: 'predictNetworkOutagePrompt',
+  tools: [getNetworkHealthSummary],
   input: {schema: PredictNetworkOutageInputSchema},
   output: {schema: PredictNetworkOutageOutputSchema},
-  prompt: `You are an expert network operations center (NOC) analyst. Your task is to predict potential network outages based on provided data.
+  prompt: `You are an expert network operations center (NOC) analyst. Your task is to predict potential network outages.
 
-Analyze the following information and provide a prediction, confidence score, potential impact, identified risk factors, and preventive measures.
+First, call the getNetworkHealthSummary tool to retrieve the current network status from the database.
 
-### Current ONU Status:
-{{{currentOnuStatus}}}
+Then, analyze the retrieved data along with any additional user observations below to provide a prediction, confidence score, potential impact, identified risk factors, and preventive measures.
 
-### Current Traffic Data:
-{{{currentTrafficData}}}
+### Additional User Observations:
+{{{additionalObservations}}}
 
-### Current Bandwidth Usage:
-{{{currentBandwidthUsage}}}
-
-### Historical Outage Data:
-{{{historicalOutageData}}}
-
-### Historical Performance Data:
-{{{historicalPerformanceData}}}
-
-Based on this data, predict the likelihood of a network outage and provide actionable insights.
-Your response MUST be a JSON object conforming to the PredictNetworkOutageOutputSchema.`,
+Synthesize all information to make your final prediction. Your response MUST be a JSON object conforming to the PredictNetworkOutageOutputSchema.`,
 });
 
 const predictNetworkOutageFlow = ai.defineFlow(

@@ -4,20 +4,12 @@ import { predictNetworkOutage, type PredictNetworkOutageOutput, type PredictNetw
 import { z } from 'zod';
 
 const PredictInputSchema = z.object({
-  currentOnuStatus: z.string().min(10, { message: 'Please provide more detail on ONU status.' }),
-  currentTrafficData: z.string().min(10, { message: 'Please provide more detail on traffic data.' }),
-  currentBandwidthUsage: z.string().min(10, { message: 'Please provide more detail on bandwidth usage.' }),
-  historicalOutageData: z.string().min(10, { message: 'Please provide more detail on historical outages.' }),
-  historicalPerformanceData: z.string().min(10, { message: 'Please provide more detail on historical performance.' }),
+  additionalObservations: z.string().optional(),
 });
 
 export type PredictionState = {
   formErrors?: {
-    currentOnuStatus?: string[];
-    currentTrafficData?: string[];
-    currentBandwidthUsage?: string[];
-    historicalOutageData?: string[];
-    historicalPerformanceData?: string[];
+    additionalObservations?: string[];
   };
   errorMessage?: string;
   data?: PredictNetworkOutageOutput;
@@ -25,11 +17,7 @@ export type PredictionState = {
 
 export async function getOutagePrediction(prevState: PredictionState, formData: FormData): Promise<PredictionState> {
   const validatedFields = PredictInputSchema.safeParse({
-    currentOnuStatus: formData.get('currentOnuStatus'),
-    currentTrafficData: formData.get('currentTrafficData'),
-    currentBandwidthUsage: formData.get('currentBandwidthUsage'),
-    historicalOutageData: formData.get('historicalOutageData'),
-    historicalPerformanceData: formData.get('historicalPerformanceData'),
+    additionalObservations: formData.get('additionalObservations'),
   });
 
   if (!validatedFields.success) {
@@ -44,8 +32,9 @@ export async function getOutagePrediction(prevState: PredictionState, formData: 
     const result = await predictNetworkOutage(inputData);
     return { data: result };
   } catch (e) {
+    console.error("Prediction flow failed:", e);
     return {
-      errorMessage: 'Prediction failed. Please try again later.',
+      errorMessage: 'Prediction failed. There might be an issue with the backend service. Please try again later.',
     };
   }
 }
