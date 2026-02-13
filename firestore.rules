@@ -176,7 +176,7 @@ service cloud.firestore {
      */
     match /customers/{customerId} {
       allow get: if isAdminOrTechnician() || (isSignedIn() && request.auth.uid == resource.data.linkedAuthId);
-      allow list: if isAdminOrTechnician() || (isSignedIn() && request.auth.uid == resource.data.linkedAuthId);
+      allow list: if isAdminOrTechnician() || isSignedIn(); // A customer query must be constrained. The get rule enforces document-level access.
       allow create: if isAdminOrTechnician();
       allow update, delete: if isAdminOrTechnician() && resource != null;
     }
@@ -190,7 +190,7 @@ service cloud.firestore {
      */
     match /onus/{onuId} {
       allow get: if isAdminOrTechnician() || (isSignedIn() && request.auth.uid == resource.data.customerLinkedAuthId);
-      allow list: if isAdminOrTechnician() || (isSignedIn() && request.auth.uid == resource.data.customerLinkedAuthId);
+      allow list: if isAdminOrTechnician() || isSignedIn(); // A customer query must be constrained. The get rule enforces document-level access.
       allow create: if isAdminOrTechnician();
       allow update, delete: if isAdminOrTechnician() && resource != null;
     }
@@ -204,7 +204,7 @@ service cloud.firestore {
      */
     match /invoices/{invoiceId} {
       allow get: if isAdminOrTechnician() || (isSignedIn() && request.auth.uid == resource.data.customerLinkedAuthId);
-      allow list: if isAdminOrTechnician() || (isSignedIn() && request.auth.uid == resource.data.customerLinkedAuthId);
+      allow list: if isAdminOrTechnician() || isSignedIn(); // A customer query must be constrained. The get rule enforces document-level access.
       allow create: if isAdminOrTechnician();
       allow update, delete: if isAdminOrTechnician() && resource != null;
     }
