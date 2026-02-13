@@ -22,12 +22,14 @@ import { Loader2 } from 'lucide-react';
 import type { InternetPackage } from '@/lib/definitions';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { Textarea } from '../ui/textarea';
 
 const packageSchema = z.object({
   name: z.string().min(1, 'Package name is required'),
   speedDownloadMbps: z.coerce.number().min(1, 'Download speed is required'),
   speedUploadMbps: z.coerce.number().min(1, 'Upload speed is required'),
   price: z.coerce.number().min(0, 'Price is required'),
+  description: z.string().optional(),
   pppoeProfileName: z.string().optional(),
   isActive: z.boolean().default(true),
 });
@@ -51,6 +53,7 @@ export function PackageForm({ onFinished, pkg }: PackageFormProps) {
       speedDownloadMbps: 0,
       speedUploadMbps: 0,
       price: 0,
+      description: '',
       pppoeProfileName: '',
       isActive: true,
     },
@@ -65,6 +68,7 @@ export function PackageForm({ onFinished, pkg }: PackageFormProps) {
             speedDownloadMbps: 0,
             speedUploadMbps: 0,
             price: 0,
+            description: '',
             pppoeProfileName: '',
             isActive: true,
         });
@@ -196,6 +200,19 @@ export function PackageForm({ onFinished, pkg }: PackageFormProps) {
               <FormLabel>PPPoE Profile Name (Optional)</FormLabel>
               <FormControl>
                 <Input placeholder="e.g., profile-20mbps" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+         <FormField
+          control={form.control}
+          name="description"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Description (Optional)</FormLabel>
+              <FormControl>
+                <Textarea placeholder="Describe the package benefits or features." {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>

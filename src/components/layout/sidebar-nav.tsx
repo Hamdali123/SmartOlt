@@ -36,9 +36,27 @@ const navItems = [
 
 export function SidebarNav() {
   const pathname = usePathname();
-  const { role } = useUser();
+  const { role, isRoleLoading } = useUser();
 
-  const visibleNavItems = navItems.filter(item => role && item.roles.includes(item.role));
+  if (isRoleLoading) {
+    return (
+       <Sidebar>
+          <SidebarHeader>
+            <div
+              data-sidebar="header-content"
+              className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center"
+            >
+              <Logo className="size-8 shrink-0" />
+              <span className="text-lg font-headline font-semibold text-sidebar-foreground group-data-[collapsible=icon]:hidden">
+                FiberLink
+              </span>
+            </div>
+          </SidebarHeader>
+       </Sidebar>
+    )
+  }
+
+  const visibleNavItems = navItems.filter(item => role && item.roles.includes(role));
 
   return (
     <Sidebar>

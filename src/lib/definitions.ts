@@ -79,6 +79,7 @@ export type InternetPackage = {
   speedDownloadMbps: number;
   speedUploadMbps: number;
   price: number;
+  description?: string;
   isActive: boolean;
   pppoeProfileName?: string;
   createdAt: Timestamp;

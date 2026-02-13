@@ -229,14 +229,14 @@ export function CustomerForm({ onFinished, customer }: CustomerFormProps) {
           render={({ field }) => (
             <FormItem>
               <FormLabel>Internet Package</FormLabel>
-              <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isLoadingPackages}>
+              <Select onValueChange={field.onChange} value={field.value} disabled={isLoadingPackages}>
                 <FormControl>
                   <SelectTrigger>
                     <SelectValue placeholder={isLoadingPackages ? "Loading packages..." : "Select a package"} />
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent>
-                  {packages?.map(pkg => (
+                  {packages?.filter(p => p.isActive).map(pkg => (
                     <SelectItem key={pkg.id} value={pkg.id}>{pkg.name} ({pkg.speedDownloadMbps}Mbps)</SelectItem>
                   ))}
                 </SelectContent>
