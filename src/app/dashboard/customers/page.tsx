@@ -72,14 +72,14 @@ export default function CustomersPage() {
   const { role } = useUser();
   const { toast } = useToast();
 
+  const canManage = role === 'Admin' || role === 'Technician';
+
   const customersQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !canManage) return null;
     return collection(firestore, 'customers');
-  }, [firestore]);
+  }, [firestore, canManage]);
 
   const { data: customers, isLoading } = useCollection<Customer>(customersQuery);
-
-  const canManage = role === 'Admin' || role === 'Technician';
   
   const handleOpenAddForm = () => {
     setCustomerToEdit(null);
@@ -194,7 +194,13 @@ export default function CustomersPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {isLoading && (
+              {!canManage ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center h-24">
+                    You do not have permission to view this page.
+                  </TableCell>
+                </TableRow>
+              ) : isLoading ? (
                 <TableRow>
                   <TableCell colSpan={5} className="text-center">
                     <div className="flex justify-center items-center p-4">
@@ -203,8 +209,7 @@ export default function CustomersPage() {
                     </div>
                   </TableCell>
                 </TableRow>
-              )}
-              {!isLoading && customers && customers.length > 0 ? (
+              ) : customers && customers.length > 0 ? (
                 customers.map((customer: WithId<Customer>) => (
                   <TableRow key={customer.id}>
                     <TableCell className="font-medium">
@@ -253,13 +258,11 @@ export default function CustomersPage() {
                   </TableRow>
                 ))
               ) : (
-                !isLoading && (
-                  <TableRow>
-                    <TableCell colSpan={5} className="text-center">
-                      No customers found. {canManage && 'Click "Add Customer" to get started.'}
-                    </TableCell>
-                  </TableRow>
-                )
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center">
+                    No customers found. {canManage && 'Click "Add Customer" to get started.'}
+                  </TableCell>
+                </TableRow>
               )}
             </TableBody>
           </Table>

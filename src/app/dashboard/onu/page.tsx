@@ -70,14 +70,14 @@ export default function OnuPage() {
   const { role } = useUser();
   const { toast } = useToast();
 
+  const canManage = role === 'Admin' || role === 'Technician';
+
   const onusQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !canManage) return null;
     return collection(firestore, 'onus');
-  }, [firestore]);
+  }, [firestore, canManage]);
 
   const { data: onus, isLoading } = useCollection<Onu>(onusQuery);
-
-  const canManage = role === 'Admin' || role === 'Technician';
 
   const handleOpenAddForm = () => {
     setOnuToEdit(null);
@@ -167,7 +167,13 @@ export default function OnuPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {isLoading && (
+              {!canManage ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center h-24">
+                    You do not have permission to view this page.
+                  </TableCell>
+                </TableRow>
+              ) : isLoading ? (
                 <TableRow>
                   <TableCell colSpan={6} className="text-center">
                     <div className="flex justify-center items-center p-4">
@@ -176,8 +182,7 @@ export default function OnuPage() {
                     </div>
                   </TableCell>
                 </TableRow>
-              )}
-              {!isLoading && onus && onus.length > 0 ? (
+              ) : onus && onus.length > 0 ? (
                 onus.map((onu: WithId<Onu>) => (
                   <TableRow key={onu.id}>
                     <TableCell className="font-medium">{onu.serialNumber}</TableCell>
@@ -211,13 +216,11 @@ export default function OnuPage() {
                   </TableRow>
                 ))
               ) : (
-                !isLoading && (
-                  <TableRow>
-                    <TableCell colSpan={6} className="text-center">
-                      No ONUs found. {canManage && 'Click "Add ONU" to get started.'}
-                    </TableCell>
-                  </TableRow>
-                )
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center">
+                    No ONUs found. {canManage && 'Click "Add ONU" to get started.'}
+                  </TableCell>
+                </TableRow>
               )}
             </TableBody>
           </Table>

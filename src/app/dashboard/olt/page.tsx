@@ -66,14 +66,14 @@ export default function OltPage() {
   const { role } = useUser();
   const { toast } = useToast();
 
+  const canManage = role === 'Admin' || role === 'Technician';
+
   const oltsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !canManage) return null;
     return collection(firestore, 'olts');
-  }, [firestore]);
+  }, [firestore, canManage]);
 
   const { data: olts, isLoading } = useCollection<Olt>(oltsQuery);
-
-  const canManage = role === 'Admin' || role === 'Technician';
 
   const handleOpenAddForm = () => {
     setOltToEdit(null);
@@ -152,7 +152,13 @@ export default function OltPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {isLoading && (
+              {!canManage ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center h-24">
+                    You do not have permission to view this page.
+                  </TableCell>
+                </TableRow>
+              ) : isLoading ? (
                 <TableRow>
                   <TableCell colSpan={6} className="text-center">
                     <div className="flex justify-center items-center p-4">
@@ -161,8 +167,7 @@ export default function OltPage() {
                     </div>
                   </TableCell>
                 </TableRow>
-              )}
-              {!isLoading && olts && olts.length > 0 ? (
+              ) : olts && olts.length > 0 ? (
                 olts.map((olt: WithId<Olt>) => (
                   <TableRow key={olt.id}>
                     <TableCell className="font-medium">{olt.name}</TableCell>
@@ -190,13 +195,11 @@ export default function OltPage() {
                   </TableRow>
                 ))
               ) : (
-                !isLoading && (
-                  <TableRow>
-                    <TableCell colSpan={6} className="text-center">
-                      No OLTs found. {canManage && 'Click "Add OLT" to get started.'}
-                    </TableCell>
-                  </TableRow>
-                )
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center">
+                    No OLTs found. {canManage && 'Click "Add OLT" to get started.'}
+                  </TableCell>
+                </TableRow>
               )}
             </TableBody>
           </Table>
