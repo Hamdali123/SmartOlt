@@ -23,14 +23,26 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { MoreHorizontal, PlusCircle, Loader2 } from 'lucide-react';
-import { useFirestore, useCollection, useMemoFirebase, type WithId, useUser } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { useFirestore, useCollection, useMemoFirebase, type WithId, useUser, FirestorePermissionError, errorEmitter } from '@/firebase';
+import { collection, doc, updateDoc } from 'firebase/firestore';
 import type { Customer } from '@/lib/definitions';
 import { CustomerForm } from '@/components/customers/customer-form';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
 
 const getStatusBadge = (status: Customer['status']) => {
@@ -46,10 +58,16 @@ const getStatusBadge = (status: Customer['status']) => {
   }
 };
 
+type CustomerAction = 'Suspend' | 'Reactivate' | 'Deactivate';
+
 export default function CustomersPage() {
   const [isAddDialogOpen, setAddDialogOpen] = useState(false);
+  const [actionToConfirm, setActionToConfirm] = useState<{ customer: WithId<Customer>, action: CustomerAction } | null>(null);
+  const [isUpdating, setIsUpdating] = useState(false);
+  
   const firestore = useFirestore();
   const { role } = useUser();
+  const { toast } = useToast();
 
   const customersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -59,6 +77,42 @@ export default function CustomersPage() {
   const { data: customers, isLoading } = useCollection<Customer>(customersQuery);
 
   const canManage = role === 'Admin' || role === 'Technician';
+
+  const handleUpdateStatus = () => {
+    if (!firestore || !actionToConfirm) return;
+    
+    setIsUpdating(true);
+    const { customer, action } = actionToConfirm;
+    const newStatus = action === 'Reactivate' ? 'Active' : action; // 'Suspend' or 'Deactivate'
+    
+    const customerRef = doc(firestore, 'customers', customer.id);
+    const updateData = { status: newStatus };
+
+    updateDoc(customerRef, updateData)
+      .then(() => {
+        toast({
+          title: `Customer ${newStatus}`,
+          description: `Customer "${customer.name}" has been successfully set to ${newStatus}.`,
+        });
+        setActionToConfirm(null);
+      })
+      .catch((error) => {
+        const contextualError = new FirestorePermissionError({
+            path: customerRef.path,
+            operation: 'update',
+            requestResourceData: updateData,
+          });
+          errorEmitter.emit('permission-error', contextualError);
+        toast({
+          variant: 'destructive',
+          title: 'Update Failed',
+          description: `Failed to update customer status. You may not have permission.`,
+        });
+      })
+      .finally(() => {
+        setIsUpdating(false);
+      });
+  };
 
   return (
     <>
@@ -127,8 +181,21 @@ export default function CustomersPage() {
                             <DropdownMenuLabel>Actions</DropdownMenuLabel>
                             <DropdownMenuItem>View Details</DropdownMenuItem>
                             <DropdownMenuItem>Edit</DropdownMenuItem>
-                            <DropdownMenuItem>View Payments</DropdownMenuItem>
-                            <DropdownMenuItem className='text-destructive'>Suspend</DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                             {customer.status === 'Active' && (
+                              <DropdownMenuItem className="text-yellow-600 focus:text-yellow-700" onClick={() => setActionToConfirm({customer, action: 'Suspend'})}>
+                                Suspend
+                              </DropdownMenuItem>
+                            )}
+                            {customer.status === 'Suspended' && (
+                              <DropdownMenuItem className="text-green-600 focus:text-green-700" onClick={() => setActionToConfirm({customer, action: 'Reactivate'})}>
+                                Reactivate
+                              </DropdownMenuItem>
+                            )}
+                            {customer.status !== 'Deactivated' && <DropdownMenuSeparator />}
+                            <DropdownMenuItem className="text-destructive focus:text-destructive" disabled={customer.status === 'Deactivated'} onClick={() => setActionToConfirm({customer, action: 'Deactivate'})}>
+                              Deactivate
+                            </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </TableCell>
@@ -148,6 +215,7 @@ export default function CustomersPage() {
           </Table>
         </CardContent>
       </Card>
+      
       <Dialog open={isAddDialogOpen} onOpenChange={setAddDialogOpen}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
@@ -159,6 +227,25 @@ export default function CustomersPage() {
           <CustomerForm onFinished={() => setAddDialogOpen(false)} />
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={!!actionToConfirm} onOpenChange={() => setActionToConfirm(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will change the status of customer "{actionToConfirm?.customer.name}" to "{actionToConfirm?.action}". 
+              This might affect their service access. Are you sure you want to proceed?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleUpdateStatus} disabled={isUpdating}>
+              {isUpdating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {isUpdating ? 'Updating...' : `Yes, ${actionToConfirm?.action}`}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
