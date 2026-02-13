@@ -18,7 +18,7 @@ export default function LandingPage() {
             Login
           </Link>
           <Button asChild>
-            <Link href="/login">Get Started</Link>
+            <Link href="/dashboard">Get Started</Link>
           </Button>
         </nav>
       </header>
@@ -36,7 +36,7 @@ export default function LandingPage() {
               </div>
               <div className="space-x-4">
                 <Button asChild size="lg">
-                  <Link href="/login">
+                  <Link href="/dashboard">
                     Go to Dashboard
                   </Link>
                 </Button>
