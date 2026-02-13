@@ -1,0 +1,658 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user within the FiberLink Manager system, including administrators, technicians, and customers. Authentication details are managed externally by Firebase Authentication.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the User entity."
+        },
+        "email": {
+          "type": "string",
+          "description": "The user's email address, used for login and notifications.",
+          "format": "email"
+        },
+        "name": {
+          "type": "string",
+          "description": "The full name of the user."
+        },
+        "role": {
+          "type": "string",
+          "description": "The role of the user, determining their access permissions. (e.g., Admin, Technician, Customer)"
+        },
+        "contactPhone": {
+          "type": "string",
+          "description": "The user's contact phone number."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the user account was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the user account was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "name",
+        "role",
+        "createdAt"
+      ]
+    },
+    "OLT": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "OLT",
+      "type": "object",
+      "description": "Represents an Optical Line Terminal (OLT) device, which serves as the endpoint of a passive optical network.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the OLT entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "A user-friendly name for the OLT device (e.g., 'Main OLT Jakarta')."
+        },
+        "ipAddress": {
+          "type": "string",
+          "description": "The IP address of the OLT device for management access."
+        },
+        "snmpCommunity": {
+          "type": "string",
+          "description": "The SNMP community string used to communicate with the OLT device."
+        },
+        "brand": {
+          "type": "string",
+          "description": "The manufacturer brand of the OLT device (e.g., 'Huawei', 'ZTE', 'Fiberhome')."
+        },
+        "status": {
+          "type": "string",
+          "description": "The current operational status of the OLT device (e.g., 'Online', 'Offline', 'Warning')."
+        },
+        "location": {
+          "type": "string",
+          "description": "The physical location where the OLT is installed (e.g., 'Data Center A', 'Branch Office B')."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the OLT record was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the OLT record was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "ipAddress",
+        "snmpCommunity",
+        "brand",
+        "status",
+        "createdAt"
+      ]
+    },
+    "ONU": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ONU",
+      "type": "object",
+      "description": "Represents an Optical Network Unit (ONU) device, installed at the customer's premises to provide fiber optic services.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the ONU entity."
+        },
+        "serialNumber": {
+          "type": "string",
+          "description": "The unique serial number of the ONU device."
+        },
+        "macAddress": {
+          "type": "string",
+          "description": "The MAC address of the ONU device."
+        },
+        "oltId": {
+          "type": "string",
+          "description": "Reference to the OLT entity this ONU is connected to. (Relationship: OLT 1:N ONU)"
+        },
+        "customerId": {
+          "type": "string",
+          "description": "Reference to the Customer entity this ONU is assigned to. (Relationship: Customer 1:1 ONU)"
+        },
+        "status": {
+          "type": "string",
+          "description": "The current operational status of the ONU (e.g., 'Online', 'Offline', 'Alert')."
+        },
+        "rxPower": {
+          "type": "number",
+          "description": "The current received optical power (RX power) of the ONU in dBm."
+        },
+        "txPower": {
+          "type": "number",
+          "description": "The current transmitted optical power (TX power) of the ONU in dBm."
+        },
+        "lastSeen": {
+          "type": "string",
+          "description": "Timestamp of the last known online status or communication from the ONU.",
+          "format": "date-time"
+        },
+        "vlanId": {
+          "type": "number",
+          "description": "The VLAN ID configured for this ONU for network segmentation."
+        },
+        "provisionedStatus": {
+          "type": "string",
+          "description": "The provisioning status of the ONU (e.g., 'Pending', 'Provisioned', 'Failed')."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the ONU record was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the ONU record was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "serialNumber",
+        "macAddress",
+        "oltId",
+        "customerId",
+        "status",
+        "createdAt"
+      ]
+    },
+    "Customer": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Customer",
+      "type": "object",
+      "description": "Represents a subscriber to FiberLink Manager's internet services, including their personal details, service package, and PPPoE credentials.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Customer entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The full name of the customer."
+        },
+        "address": {
+          "type": "string",
+          "description": "The physical installation address of the customer."
+        },
+        "contactEmail": {
+          "type": "string",
+          "description": "The customer's contact email address for notifications and billing.",
+          "format": "email"
+        },
+        "contactPhone": {
+          "type": "string",
+          "description": "The customer's contact phone number, often used for WhatsApp notifications."
+        },
+        "internetPackageId": {
+          "type": "string",
+          "description": "Reference to the InternetPackage entity the customer is subscribed to. (Relationship: InternetPackage 1:N Customer)"
+        },
+        "status": {
+          "type": "string",
+          "description": "The current service status of the customer (e.g., 'Active', 'Suspended', 'Deactivated')."
+        },
+        "pppoeUsername": {
+          "type": "string",
+          "description": "The PPPoE username assigned to the customer for network access."
+        },
+        "pppoePassword": {
+          "type": "string",
+          "description": "The PPPoE password assigned to the customer for network access. (Note: This is for system configuration, not user app authentication.)"
+        },
+        "installationDate": {
+          "type": "string",
+          "description": "The date when the customer's service was initially installed and activated.",
+          "format": "date"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the customer record was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the customer record was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "address",
+        "contactEmail",
+        "internetPackageId",
+        "status",
+        "pppoeUsername",
+        "pppoePassword",
+        "installationDate",
+        "createdAt"
+      ]
+    },
+    "InternetPackage": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "InternetPackage",
+      "type": "object",
+      "description": "Defines the various internet service packages offered to customers, including speed and pricing.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the InternetPackage entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The marketing name of the internet package (e.g., 'FiberLink Basic 20Mbps')."
+        },
+        "speedDownloadMbps": {
+          "type": "number",
+          "description": "The maximum download speed of the package in Megabits per second (Mbps)."
+        },
+        "speedUploadMbps": {
+          "type": "number",
+          "description": "The maximum upload speed of the package in Megabits per second (Mbps)."
+        },
+        "price": {
+          "type": "number",
+          "description": "The monthly recurring price of the internet package."
+        },
+        "description": {
+          "type": "string",
+          "description": "A detailed description of the package features and benefits."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Indicates whether the internet package is currently available for subscription."
+        },
+        "pppoeProfileName": {
+          "type": "string",
+          "description": "The name of the corresponding PPPoE profile configured on the network (e.g., Mikrotik) for this package."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the package record was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the package record was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "speedDownloadMbps",
+        "speedUploadMbps",
+        "price",
+        "isActive",
+        "createdAt"
+      ]
+    },
+    "Invoice": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Invoice",
+      "type": "object",
+      "description": "Represents a billing invoice generated for a customer's internet service, tracking amounts due and payment status.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Invoice entity."
+        },
+        "invoiceNumber": {
+          "type": "string",
+          "description": "A unique, human-readable invoice number."
+        },
+        "customerId": {
+          "type": "string",
+          "description": "Reference to the Customer entity for whom this invoice was generated. (Relationship: Customer 1:N Invoice)"
+        },
+        "internetPackageId": {
+          "type": "string",
+          "description": "Reference to the InternetPackage entity applicable at the time of invoice generation. (Relationship: InternetPackage 1:N Invoice)"
+        },
+        "amount": {
+          "type": "number",
+          "description": "The total amount due for this invoice."
+        },
+        "issueDate": {
+          "type": "string",
+          "description": "The date when the invoice was generated.",
+          "format": "date"
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "The date by which the payment for this invoice is due.",
+          "format": "date"
+        },
+        "status": {
+          "type": "string",
+          "description": "The current payment status of the invoice (e.g., 'Pending', 'Paid', 'Overdue', 'Cancelled')."
+        },
+        "paidDate": {
+          "type": "string",
+          "description": "The date when the payment for this invoice was received.",
+          "format": "date-time"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "description": "The method used for payment (e.g., 'Bank Transfer', 'Cash', 'Online Payment')."
+        },
+        "pdfUrl": {
+          "type": "string",
+          "description": "URL to the generated PDF version of the invoice.",
+          "format": "uri"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the invoice record was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the invoice record was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "invoiceNumber",
+        "customerId",
+        "internetPackageId",
+        "amount",
+        "issueDate",
+        "dueDate",
+        "status",
+        "createdAt"
+      ]
+    },
+    "ActivityLog": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ActivityLog",
+      "type": "object",
+      "description": "Records significant actions performed by users or the system, useful for auditing and troubleshooting.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the ActivityLog entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the User entity who performed the action, if applicable. (Relationship: User 1:N ActivityLog)"
+        },
+        "action": {
+          "type": "string",
+          "description": "A description of the action performed (e.g., 'Added OLT', 'Suspended Customer')."
+        },
+        "entityType": {
+          "type": "string",
+          "description": "The type of entity affected by the action (e.g., 'OLT', 'ONU', 'Customer', 'Invoice')."
+        },
+        "entityId": {
+          "type": "string",
+          "description": "The ID of the specific entity that was affected."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "The date and time when the action occurred.",
+          "format": "date-time"
+        },
+        "ipAddress": {
+          "type": "string",
+          "description": "The IP address from which the action was initiated."
+        },
+        "details": {
+          "type": "string",
+          "description": "Additional context or data related to the action, potentially in JSON string format (e.g., old and new values)."
+        }
+      },
+      "required": [
+        "id",
+        "action",
+        "entityType",
+        "entityId",
+        "timestamp"
+      ]
+    },
+    "NetworkAlarm": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "NetworkAlarm",
+      "type": "object",
+      "description": "Stores information about network alarms or critical events detected in the system, such as ONU outages.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the NetworkAlarm entity."
+        },
+        "type": {
+          "type": "string",
+          "description": "The category of the alarm (e.g., 'ONU Offline', 'OLT Down', 'High RX Power')."
+        },
+        "entityType": {
+          "type": "string",
+          "description": "The type of network entity that triggered the alarm (e.g., 'OLT', 'ONU')."
+        },
+        "entityId": {
+          "type": "string",
+          "description": "The ID of the specific network entity that the alarm relates to."
+        },
+        "message": {
+          "type": "string",
+          "description": "A detailed descriptive message about the alarm event."
+        },
+        "severity": {
+          "type": "string",
+          "description": "The criticality level of the alarm (e.g., 'Low', 'Medium', 'High', 'Critical')."
+        },
+        "status": {
+          "type": "string",
+          "description": "The current status of the alarm (e.g., 'Active', 'Acknowledged', 'Resolved')."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "The date and time when the alarm was first triggered.",
+          "format": "date-time"
+        },
+        "resolvedByUserId": {
+          "type": "string",
+          "description": "Reference to the User entity who resolved the alarm, if applicable. (Relationship: User 1:N NetworkAlarm)"
+        },
+        "resolvedTimestamp": {
+          "type": "string",
+          "description": "The date and time when the alarm was marked as resolved.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "entityType",
+        "entityId",
+        "message",
+        "severity",
+        "status",
+        "timestamp"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores core user profiles, where `{userId}` corresponds to Firebase Authentication UID. This document primarily holds user metadata and their assigned role for application logic. Authentication rules for this path will check `request.auth.uid == userId` for read/write access to one's own profile."
+        }
+      },
+      {
+        "path": "/roles_admin/{userId}",
+        "definition": {
+          "entityName": "AdminRole",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Dedicated collection for identifying Admin users. The mere existence of a document at `/roles_admin/{request.auth.uid}` grants global administrative privileges via security rules. This enables robust DBAC (Database Access Control) using existence checks, not custom claims.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The Firebase Authentication UID of the administrator."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/roles_technician/{userId}",
+        "definition": {
+          "entityName": "TechnicianRole",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Dedicated collection for identifying Technician users. The existence of a document at `/roles_technician/{request.auth.uid}` grants global technician privileges via security rules. This enables robust DBAC using existence checks, not custom claims.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The Firebase Authentication UID of the technician."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/olts/{oltId}",
+        "definition": {
+          "entityName": "OLT",
+          "schema": {
+            "$ref": "#/backend/entities/OLT"
+          },
+          "description": "Manages Optical Line Terminal (OLT) devices. Access is restricted to Admin and Technician roles. Read access for specific OLTs might be granted to customers if denormalized details are included in customer-facing documents.",
+          "params": [
+            {
+              "name": "oltId",
+              "description": "The unique identifier for the OLT device."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/internetPackages/{packageId}",
+        "definition": {
+          "entityName": "InternetPackage",
+          "schema": {
+            "$ref": "#/backend/entities/InternetPackage"
+          },
+          "description": "Defines available internet service packages. Managed by Admin roles. Read-only access for Technician and Customer roles (for viewing available packages).",
+          "params": [
+            {
+              "name": "packageId",
+              "description": "The unique identifier for the internet package."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/customers/{customerId}",
+        "definition": {
+          "entityName": "Customer",
+          "schema": {
+            "$ref": "#/backend/entities/Customer"
+          },
+          "description": "Stores detailed customer information. Includes denormalized 'linkedAuthId' (Firebase Auth UID) to enable customers to access their own data securely and independently, supporting QAPs for customer-specific queries. Admins and Technicians have full management access.",
+          "params": [
+            {
+              "name": "customerId",
+              "description": "The unique identifier for the customer."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/onus/{onuId}",
+        "definition": {
+          "entityName": "ONU",
+          "schema": {
+            "$ref": "#/backend/entities/ONU"
+          },
+          "description": "Centralized collection for all Optical Network Units (ONUs). Includes denormalized 'customerId' and 'customerLinkedAuthId' (the Firebase Auth UID of the associated customer) for authorization independence. This allows customers to query and access their specific ONU's status without relying on parent document lookups, crucial for QAPs.",
+          "params": [
+            {
+              "name": "onuId",
+              "description": "The unique identifier for the ONU device."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/invoices/{invoiceId}",
+        "definition": {
+          "entityName": "Invoice",
+          "schema": {
+            "$ref": "#/backend/entities/Invoice"
+          },
+          "description": "Stores all generated invoices. Includes denormalized 'customerId' and 'customerLinkedAuthId' (the Firebase Auth UID of the associated customer) to enable customers to securely access and list their own invoices with Authorization Independence, supporting QAPs.",
+          "params": [
+            {
+              "name": "invoiceId",
+              "description": "The unique identifier for the invoice."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/activityLogs/{logId}",
+        "definition": {
+          "entityName": "ActivityLog",
+          "schema": {
+            "$ref": "#/backend/entities/ActivityLog"
+          },
+          "description": "Records system-wide user actions and significant events for auditing. Primarily read-only for Admin and Technician roles, with write operations typically handled by Cloud Functions or Admin SDK to ensure data integrity. No authorization dependencies on other documents.",
+          "params": [
+            {
+              "name": "logId",
+              "description": "The unique identifier for the activity log entry."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/networkAlarms/{alarmId}",
+        "definition": {
+          "entityName": "NetworkAlarm",
+          "schema": {
+            "$ref": "#/backend/entities/NetworkAlarm"
+          },
+          "description": "Stores critical network alarms and events. Read/write access for Admin and Technician roles (e.g., to acknowledge/resolve alarms). Alarm generation is primarily via Cloud Functions. Includes denormalized 'entityType' and 'entityId' for clarity. No direct authorization dependencies for resolution, as `resolvedByUserId` directly links to the user.",
+          "params": [
+            {
+              "name": "alarmId",
+              "description": "The unique identifier for the network alarm."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed following the core principles of Authorization Independence, Clarity of Intent, DBAC, and QAPs. The primary strategy for achieving Authorization Independence and supporting Queryable Authorization Patterns (QAPs) is through strategic denormalization and structural segregation.\n\n1.  **Authorization Independence (Denormalization):**\n    *   **User Roles:** Global roles (Admin, Technician) are managed through dedicated top-level collections (`/roles_admin/{userId}`, `/roles_technician/{userId}`). The existence of a document in these collections indicates the user's role. This allows Firebase Security Rules to perform `exists()` checks, which are atomic and do not require fetching the user's main profile document or relying on potentially complex `get()` calls to determine access. This greatly simplifies rule logic and improves performance.\n    *   **Customer Data Linkage:** For customers to access their own data, the `Customer` document (`/customers/{customerId}`) includes a `linkedAuthId` field, which stores the Firebase Authentication UID of the customer's login account. This explicitly links a customer's business record to their authentication identity.\n    *   **Customer-Owned Child Data (ONU, Invoice):** For documents like `ONU`s (`/onus/{onuId}`) and `Invoice`s (`/invoices/{invoiceId}`), the `customerId` (referencing the associated customer record) is already part of the schema. Crucially, the `customerLinkedAuthId` (denormalized from the corresponding `Customer` document's `linkedAuthId`) is added to each `ONU` and `Invoice` document. This enables security rules to directly check `request.auth.uid == resource.data.customerLinkedAuthId` without needing to perform a `get()` operation on the parent `Customer` document, thus ensuring authorization independence and atomicity. This is vital for secure and efficient `list` operations.\n\n2.  **QAPs (Queryable Authorization Patterns):**\n    *   **Global Access (Admin/Technician):** Admin and Technician roles, identified by the `exists()` checks on `/roles_admin/{userId}` and `/roles_technician/{userId}`, will have broad `list` and `get` access to collections like `olts`, `internetPackages`, `customers`, `onus`, `invoices`, `activityLogs`, and `networkAlarms`. This inherently supports QAPs as rules simply check the authenticated user's global role, not specific document content, allowing unrestricted queries (within their role scope) on these collections.\n    *   **Customer Self-Service:**\n        *   A customer can query their own `Customer` profile using `db.collection('customers').where('linkedAuthId', '==', request.auth.uid)`. The security rule `allow read: if request.auth.uid == resource.data.linkedAuthId;` directly supports this QAP.\n        *   A customer can query their own `ONU`s using `db.collection('onus').where('customerLinkedAuthId', '==', request.auth.uid)`. The security rule `allow read: if request.auth.uid == resource.data.customerLinkedAuthId;` directly supports this QAP.\n        *   A customer can query their own `Invoice`s using `db.collection('invoices').where('customerLinkedAuthId', '==', request.auth.uid)`. The security rule `allow read: if request.auth.uid == resource.data.customerLinkedAuthId;` directly supports this QAP.\n\n3.  **Structural Segregation:** Each collection (`users`, `roles_admin`, `roles_technician`, `olts`, `internetPackages`, `customers`, `onus`, `invoices`, `activityLogs`, `networkAlarms`) is designed to hold documents with a homogeneous security posture. For instance, `/activityLogs` is primarily read-only for system administrators, while `/onus` has different read/write rules for technicians vs. read-only for customers. This segregation minimizes complexity in security rules, as rules can be applied at the collection level without intricate conditional logic to differentiate between document types or access levels within the same collection.\n\n4.  **Clarity of Intent and DBAC:** The naming conventions (`{userId}`, `{customerId}`, `linkedAuthId`) are explicit. Roles are stored in the database (DBAC), using dedicated collections for global roles and fields within documents for entity-specific ownership. This makes authorization logic clear and debuggable."
+  }
+}

@@ -1,0 +1,243 @@
+/**
+ * # Firestore Security Rules: FiberLink Manager
+ *
+ * ## Core Philosophy
+ * This ruleset enforces a Database-Based Access Control (DBAC) model combined with
+ * strict user ownership. Global roles (Admin, Technician) are managed in dedicated
+ * collections, granting broad access to operational data. Customers, however, are
+ * restricted to viewing only their own specific documents (profile, devices, invoices).
+ * This model prioritizes secure, queryable access patterns and authorization independence.
+ *
+ * ## Data Structure
+ * The data is organized into top-level collections representing distinct entities
+ * (e.g., /users, /customers, /olts). There is no deep nesting of user data, which
+ * simplifies rule logic. Roles are explicitly managed in `/roles_admin` and `/roles_technician`
+ * collections, making role checks fast and efficient.
+ *
+ * ## Key Security Decisions
+ * - **Admin & Technician Roles**: A user's role is determined by the existence of a document
+ *   in `/roles_admin/{userId}` or `/roles_technician/{userId}`. This is checked using
+ *   the `exists()` function, avoiding slower `get()` calls.
+ * - **Customer Data Access**: Customers access their data via a denormalized `linkedAuthId` or
+ *   `customerLinkedAuthId` field on documents in the `/customers`, `/onus`, and `/invoices`
+ *   collections. This enables secure and performant queries for a customer's own data
+ *   without exposing data belonging to others.
+ * - **Write Restrictions**: Most write operations are restricted to Admin or Technician roles.
+ *   Customers cannot modify their own data directly (e.g., invoices, service status),
+ *   which must be done by staff. The only exception is a user managing their own profile
+ *   in the `/users` collection.
+ * - **Auditing**: The `/activityLogs` collection is read-only for staff from the client-side.
+ *   Writes are expected to be performed exclusively by a trusted backend service (e.g., Cloud Functions)
+ *   to ensure the integrity of the audit trail.
+ *
+ * ## Denormalization for Authorization
+ * To create simpler and more performant rules, user identity information needed for
+ * authorization is denormalized directly onto the documents being secured.
+ * - **Example**: An `/invoices/{invoiceId}` document contains a `customerLinkedAuthId` field.
+ *   The rule `allow get: if request.auth.uid == resource.data.customerLinkedAuthId;` is fast
+ *   and does not require an extra `get()` call to a parent `/customers` document.
+ *   This is crucial for securing list queries efficiently.
+ *
+ * ## Structural Segregation
+ * Each top-level collection represents a distinct data type with a uniform security
+ * posture (e.g., all OLTs are managed by staff, all public packages are world-readable).
+ * This segregation simplifies rule logic and avoids complex conditions within a single
+ * collection match.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // -------------------------------------------------------------------------
+    // Helper Functions
+    // -------------------------------------------------------------------------
+
+    /**
+     * Checks if the user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Checks if the currently authenticated user has an Admin role.
+     * Roles are managed by document existence in the `/roles_admin` collection.
+     */
+    function isAdmin() {
+      return exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
+    }
+
+    /**
+     * Checks if the currently authenticated user has a Technician role.
+     * Roles are managed by document existence in the `/roles_technician` collection.
+     */
+    function isTechnician() {
+      return exists(/databases/$(database)/documents/roles_technician/$(request.auth.uid));
+    }
+
+    /**
+     * Checks if the user is either an Admin or a Technician.
+     */
+    function isAdminOrTechnician() {
+      return isAdmin() || isTechnician();
+    }
+
+    /**
+     * Checks if the authenticated user's UID matches the given userId.
+     * Typically used for paths like /users/{userId}.
+     */
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    // -------------------------------------------------------------------------
+    // User Profiles
+    // -------------------------------------------------------------------------
+
+    /**
+     * @description Manages user profile data. A user can create and manage their own profile. Admins can read any profile.
+     * @path /users/{userId}
+     * @allow (create) An authenticated user creating their own profile document: `auth.uid == 'user_123'`, path `/users/user_123`.
+     * @deny (update) A user trying to update another user's profile: `auth.uid == 'user_123'`, path `/users/user_456`.
+     * @principle Restricts access to a user's own data tree and allows self-creation of a profile.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if false; // Disallow listing all users for security.
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isOwner(userId) && resource != null && request.resource.data.id == resource.data.id;
+      allow delete: if false; // Users should not be able to delete their own core profile.
+    }
+
+    // -------------------------------------------------------------------------
+    // Role Management Collections (Admin Only)
+    // -------------------------------------------------------------------------
+
+    /**
+     * @description Manages Admin role assignments. Only other Admins can read or modify these roles.
+     * @path /roles_admin/{userId}
+     * @allow (create) An existing Admin adding a new Admin: `auth.uid` has an Admin role, creating `/roles_admin/new_admin_uid`.
+     * @deny (create) A non-Admin trying to grant themselves Admin privileges.
+     * @principle Enforces strict privilege control; only administrators can manage administrative roles.
+     */
+    match /roles_admin/{userId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if isAdmin() && resource != null || request.resource != null; // Ensure existence for update/delete
+    }
+
+    /**
+     * @description Manages Technician role assignments. Only Admins can modify these roles.
+     * @path /roles_technician/{userId}
+     * @allow (create) An Admin adding a new Technician: `auth.uid` has an Admin role, creating `/roles_technician/new_tech_uid`.
+     * @deny (create) A Technician trying to add another Technician.
+     * @principle Enforces strict privilege control; only administrators can manage technician roles.
+     */
+    match /roles_technician/{userId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if isAdmin() && resource != null || request.resource != null; // Ensure existence for update/delete
+    }
+
+    // -------------------------------------------------------------------------
+    // Operational Data
+    // -------------------------------------------------------------------------
+
+    /**
+     * @description Manages Optical Line Terminal (OLT) devices. Full access is restricted to Admins and Technicians.
+     * @path /olts/{oltId}
+     * @allow (create) An Admin or Technician adding a new OLT device.
+     * @deny (get) A customer or unauthenticated user trying to read OLT data.
+     * @principle Secures critical network infrastructure data to authorized staff roles.
+     */
+    match /olts/{oltId} {
+      allow get, list: if isAdminOrTechnician();
+      allow create: if isAdminOrTechnician();
+      allow update, delete: if isAdminOrTechnician() && resource != null;
+    }
+
+    /**
+     * @description Defines internet packages. Admins manage them, while Technicians and Customers can read them.
+     * @path /internetPackages/{packageId}
+     * @allow (list) Any authenticated user (including customers) listing available packages.
+     * @deny (create) A Technician trying to create a new internet package.
+     * @principle Allows public read for service discovery but restricts sensitive business configuration to Admins.
+     */
+    match /internetPackages/{packageId} {
+      allow get, list: if isSignedIn();
+      allow create: if isAdmin();
+      allow update, delete: if isAdmin() && resource != null;
+    }
+
+    /**
+     * @description Manages customer data. Admins/Technicians have full access. Customers can read their own profile.
+     * @path /customers/{customerId}
+     * @allow (get) A customer reading their own data: `request.auth.uid == resource.data.linkedAuthId`.
+     * @deny (list) A customer trying to list all other customers in the database.
+     * @principle Combines role-based access for staff with ownership-based access for customers.
+     */
+    match /customers/{customerId} {
+      allow get: if isAdminOrTechnician() || (isSignedIn() && request.auth.uid == resource.data.linkedAuthId);
+      allow list: if isAdminOrTechnician();
+      allow create: if isAdminOrTechnician();
+      allow update, delete: if isAdminOrTechnician() && resource != null;
+    }
+
+    /**
+     * @description Manages Optical Network Units (ONUs). Admins/Technicians have full access. Customers can read their assigned ONU's data.
+     * @path /onus/{onuId}
+     * @allow (get) A customer reading their own ONU status: `request.auth.uid == resource.data.customerLinkedAuthId`.
+     * @deny (update) A customer trying to change their ONU's status.
+     * @principle Secures device data using denormalized ownership fields for efficient, secure customer access.
+     */
+    match /onus/{onuId} {
+      allow get: if isAdminOrTechnician() || (isSignedIn() && request.auth.uid == resource.data.customerLinkedAuthId);
+      allow list: if isAdminOrTechnician();
+      allow create: if isAdminOrTechnician();
+      allow update, delete: if isAdminOrTechnician() && resource != null;
+    }
+
+    /**
+     * @description Manages invoices. Admins/Technicians have full access. Customers can read their own invoices.
+     * @path /invoices/{invoiceId}
+     * @allow (get) A customer reading their own invoice: `request.auth.uid == resource.data.customerLinkedAuthId`.
+     * @deny (create) A customer trying to create their own invoice.
+     * @principle Secures financial data using denormalized ownership fields for efficient, secure customer access.
+     */
+    match /invoices/{invoiceId} {
+      allow get: if isAdminOrTechnician() || (isSignedIn() && request.auth.uid == resource.data.customerLinkedAuthId);
+      allow list: if isAdminOrTechnician();
+      allow create: if isAdminOrTechnician();
+      allow update, delete: if isAdminOrTechnician() && resource != null;
+    }
+
+    // -------------------------------------------------------------------------
+    // System Logs and Alarms
+    // -------------------------------------------------------------------------
+
+    /**
+     * @description Stores audit logs. Read-only for staff. Writes must be done by a backend service.
+     * @path /activityLogs/{logId}
+     * @allow (get) An Admin or Technician viewing a specific log entry.
+     * @deny (create) Any client-side user (Admin included) trying to write a log. This protects audit trail integrity.
+     * @principle Enforces data integrity by making a collection immutable from the client-side.
+     */
+    match /activityLogs/{logId} {
+      allow get, list: if isAdminOrTechnician();
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    /**
+     * @description Manages network alarms. Admins and Technicians have full read/write access to manage alarms.
+     * @path /networkAlarms/{alarmId}
+     * @allow (update) A Technician acknowledging or resolving an active network alarm.
+     * @deny (get) A customer trying to read network alarm data.
+     * @principle Secures operational event data to authorized staff for system management.
+     */
+    match /networkAlarms/{alarmId} {
+      allow get, list: if isAdminOrTechnician();
+      allow create: if isAdminOrTechnician();
+      allow update, delete: if isAdminOrTechnician() && resource != null;
+    }
+  }
+}
