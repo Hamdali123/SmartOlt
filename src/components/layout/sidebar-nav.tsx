@@ -20,19 +20,23 @@ import {
   SidebarMenuButton,
 } from '@/components/ui/sidebar';
 import { Logo } from '@/components/icons';
+import { useUser } from '@/firebase';
 
 const navItems = [
-  { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-  { href: '/dashboard/olt', icon: TowerControl, label: 'OLT Management' },
-  { href: '/dashboard/onu', icon: Wifi, label: 'ONU Management' },
-  { href: '/dashboard/customers', icon: Users, label: 'Customers' },
-  { href: '/dashboard/billing', icon: DollarSign, label: 'Billing' },
-  { href: '/dashboard/monitoring', icon: BrainCircuit, label: 'Predictive Monitoring' },
-  { href: '/dashboard/settings', icon: Settings, label: 'Settings' },
+  { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard', roles: ['Admin', 'Technician', 'Customer'] },
+  { href: '/dashboard/olt', icon: TowerControl, label: 'OLT Management', roles: ['Admin', 'Technician'] },
+  { href: '/dashboard/onu', icon: Wifi, label: 'ONU Management', roles: ['Admin', 'Technician'] },
+  { href: '/dashboard/customers', icon: Users, label: 'Customers', roles: ['Admin', 'Technician'] },
+  { href: '/dashboard/billing', icon: DollarSign, label: 'Billing', roles: ['Admin', 'Customer'] },
+  { href: '/dashboard/monitoring', icon: BrainCircuit, label: 'Predictive Monitoring', roles: ['Admin', 'Technician'] },
+  { href: '/dashboard/settings', icon: Settings, label: 'Settings', roles: ['Admin', 'Technician', 'Customer'] },
 ];
 
 export function SidebarNav() {
   const pathname = usePathname();
+  const { role } = useUser();
+
+  const visibleNavItems = navItems.filter(item => role && item.roles.includes(role));
 
   return (
     <Sidebar>
@@ -48,11 +52,11 @@ export function SidebarNav() {
         </div>
       </SidebarHeader>
       <SidebarMenu>
-        {navItems.map((item) => (
+        {visibleNavItems.map((item) => (
           <SidebarMenuItem key={item.href}>
             <Link href={item.href} legacyBehavior passHref>
               <SidebarMenuButton
-                isActive={pathname === item.href}
+                isActive={pathname.startsWith(item.href) && (item.href === '/dashboard' ? pathname === item.href : true)}
                 tooltip={item.label}
               >
                 <item.icon className="size-5 shrink-0" />

@@ -26,12 +26,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { MoreHorizontal, PlusCircle, Scan, Loader2 } from 'lucide-react';
-import { useFirestore, useCollection, useMemoFirebase, type WithId } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, type WithId, useUser } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import type { Onu } from '@/lib/definitions';
 import { OnuForm } from '@/components/onu/onu-form';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { cn } from '@/lib/utils';
 
 const getStatusBadge = (status: Onu['status']) => {
   switch (status) {
@@ -49,6 +48,7 @@ const getStatusBadge = (status: Onu['status']) => {
 export default function OnuPage() {
   const [isAddDialogOpen, setAddDialogOpen] = useState(false);
   const firestore = useFirestore();
+  const { role } = useUser();
 
   const onusQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -56,6 +56,8 @@ export default function OnuPage() {
   }, [firestore]);
 
   const { data: onus, isLoading } = useCollection<Onu>(onusQuery);
+
+  const canManage = role === 'Admin' || role === 'Technician';
 
   return (
     <>
@@ -68,16 +70,18 @@ export default function OnuPage() {
                 Manage Optical Network Units across your infrastructure.
               </CardDescription>
             </div>
-            <div className="flex gap-2">
-              <Button size="sm" variant="outline" className="gap-1">
-                <Scan className="h-4 w-4" />
-                Auto Detect
-              </Button>
-              <Button size="sm" className="gap-1" onClick={() => setAddDialogOpen(true)}>
-                <PlusCircle className="h-4 w-4" />
-                Add ONU
-              </Button>
-            </div>
+            {canManage && (
+              <div className="flex gap-2">
+                <Button size="sm" variant="outline" className="gap-1">
+                  <Scan className="h-4 w-4" />
+                  Auto Detect
+                </Button>
+                <Button size="sm" className="gap-1" onClick={() => setAddDialogOpen(true)}>
+                  <PlusCircle className="h-4 w-4" />
+                  Add ONU
+                </Button>
+              </div>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -89,9 +93,11 @@ export default function OnuPage() {
                 <TableHead>Customer</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>RX/TX Power</TableHead>
-                <TableHead>
-                  <span className="sr-only">Actions</span>
-                </TableHead>
+                {canManage && (
+                  <TableHead>
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
+                )}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -115,29 +121,31 @@ export default function OnuPage() {
                     <TableCell>
                       {onu.rxPower ?? 'N/A'} / {onu.txPower ?? 'N/A'} dBm
                     </TableCell>
-                    <TableCell>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button aria-haspopup="true" size="icon" variant="ghost">
-                            <MoreHorizontal className="h-4 w-4" />
-                            <span className="sr-only">Toggle menu</span>
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                          <DropdownMenuItem>Edit</DropdownMenuItem>
-                          <DropdownMenuItem>Bind to Customer</DropdownMenuItem>
-                          <DropdownMenuItem>Delete</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
+                    {canManage && (
+                      <TableCell>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button aria-haspopup="true" size="icon" variant="ghost">
+                              <MoreHorizontal className="h-4 w-4" />
+                              <span className="sr-only">Toggle menu</span>
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                            <DropdownMenuItem>Edit</DropdownMenuItem>
+                            <DropdownMenuItem>Bind to Customer</DropdownMenuItem>
+                            <DropdownMenuItem>Delete</DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))
               ) : (
                 !isLoading && (
                   <TableRow>
                     <TableCell colSpan={6} className="text-center">
-                      No ONUs found. Click "Add ONU" to get started.
+                      No ONUs found. {canManage && 'Click "Add ONU" to get started.'}
                     </TableCell>
                   </TableRow>
                 )

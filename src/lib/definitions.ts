@@ -1,3 +1,7 @@
+'use client';
+
+import type { Timestamp } from 'firebase/firestore';
+
 export type Olt = {
   id: string;
   name: string;
@@ -6,6 +10,7 @@ export type Olt = {
   status: 'Online' | 'Offline' | 'Warning';
   snmpCommunity: string;
   location?: string;
+  createdAt: Timestamp;
 };
 
 export type Onu = {
@@ -19,6 +24,7 @@ export type Onu = {
   provisionedStatus: 'Pending' | 'Provisioned' | 'Failed';
   rxPower?: number;
   txPower?: number;
+  createdAt: Timestamp;
 };
 
 export type Customer = {
@@ -30,8 +36,10 @@ export type Customer = {
   internetPackageId: string;
   status: 'Active' | 'Suspended' | 'Deactivated';
   pppoeUsername: string;
+  pppoePassword?: string;
   installationDate: any; // For Firestore timestamp compatibility
   linkedAuthId?: string;
+  createdAt: Timestamp;
 };
 
 export type Invoice = {

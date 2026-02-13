@@ -26,8 +26,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { MoreHorizontal, FileDown, PlusCircle, Loader2 } from 'lucide-react';
-import { useFirestore, useCollection, useMemoFirebase, type WithId } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { useFirestore, useCollection, useMemoFirebase, type WithId, useUser } from '@/firebase';
+import { collection, query, where } from 'firebase/firestore';
 import type { Invoice } from '@/lib/definitions';
 import { format } from 'date-fns';
 
@@ -44,13 +44,24 @@ function getStatusBadge(status: 'Paid' | 'Unpaid' | 'Overdue') {
 
 export default function BillingPage() {
   const firestore = useFirestore();
+  const { user, role } = useUser();
 
   const invoicesQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return collection(firestore, 'invoices');
-  }, [firestore]);
+    if (!firestore || !user) return null;
+    
+    const invoicesCollection = collection(firestore, 'invoices');
+    if (role === 'Customer') {
+      // Customers can only see their own invoices
+      return query(invoicesCollection, where('customerLinkedAuthId', '==', user.uid));
+    }
+    // Admins see all invoices
+    return invoicesCollection;
+
+  }, [firestore, user, role]);
 
   const { data: invoices, isLoading } = useCollection<Invoice>(invoicesQuery);
+
+  const canManage = role === 'Admin';
 
   return (
     <Card>
@@ -62,16 +73,18 @@ export default function BillingPage() {
               Manage invoices and track payments.
             </CardDescription>
           </div>
-          <div className="flex gap-2">
-             <Button size="sm" variant="outline" className="gap-1">
-              <FileDown className="h-4 w-4" />
-              Export PDF
-            </Button>
-            <Button size="sm" className="gap-1">
-              <PlusCircle className="h-4 w-4" />
-              Generate Invoice
-            </Button>
-          </div>
+          {canManage && (
+            <div className="flex gap-2">
+              <Button size="sm" variant="outline" className="gap-1">
+                <FileDown className="h-4 w-4" />
+                Export PDF
+              </Button>
+              <Button size="sm" className="gap-1">
+                <PlusCircle className="h-4 w-4" />
+                Generate Invoice
+              </Button>
+            </div>
+          )}
         </div>
       </CardHeader>
       <CardContent>
@@ -120,8 +133,8 @@ export default function BillingPage() {
                         <DropdownMenuContent align="end">
                           <DropdownMenuLabel>Actions</DropdownMenuLabel>
                           <DropdownMenuItem>View Details</DropdownMenuItem>
-                          <DropdownMenuItem>Mark as Paid</DropdownMenuItem>
-                          <DropdownMenuItem>Send Reminder</DropdownMenuItem>
+                          {canManage && <DropdownMenuItem>Mark as Paid</DropdownMenuItem>}
+                          {canManage && <DropdownMenuItem>Send Reminder</DropdownMenuItem>}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>

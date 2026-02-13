@@ -27,9 +27,12 @@ import {
 import { Input } from '@/components/ui/input';
 import Image from 'next/image';
 import { SidebarTrigger } from '../ui/sidebar';
+import { useUser } from '@/firebase';
+import { Badge } from '../ui/badge';
 
 export function Header() {
   const pathname = usePathname();
+  const { user, role } = useUser();
   const pathParts = pathname.split('/').filter(Boolean);
   const isDashboardSubpage = pathParts.length > 1 && pathParts[0] === 'dashboard';
   const pageTitle = isDashboardSubpage ? pathParts[pathParts.length - 1].charAt(0).toUpperCase() + pathParts[pathParts.length - 1].slice(1) : 'Dashboard';
@@ -85,7 +88,11 @@ export function Header() {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuLabel>My Account</DropdownMenuLabel>
+          <DropdownMenuLabel>
+             <div>My Account</div>
+            {user && <div className="text-xs font-normal text-muted-foreground">{user.email}</div>}
+            {role && <Badge variant="secondary" className="mt-1">{role}</Badge>}
+          </DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem>Settings</DropdownMenuItem>
           <DropdownMenuItem>Support</DropdownMenuItem>

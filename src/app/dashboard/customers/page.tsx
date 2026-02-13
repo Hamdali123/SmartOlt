@@ -26,7 +26,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { MoreHorizontal, PlusCircle, Loader2 } from 'lucide-react';
-import { useFirestore, useCollection, useMemoFirebase, type WithId } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, type WithId, useUser } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import type { Customer } from '@/lib/definitions';
 import { CustomerForm } from '@/components/customers/customer-form';
@@ -49,6 +49,7 @@ const getStatusBadge = (status: Customer['status']) => {
 export default function CustomersPage() {
   const [isAddDialogOpen, setAddDialogOpen] = useState(false);
   const firestore = useFirestore();
+  const { role } = useUser();
 
   const customersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -56,6 +57,8 @@ export default function CustomersPage() {
   }, [firestore]);
 
   const { data: customers, isLoading } = useCollection<Customer>(customersQuery);
+
+  const canManage = role === 'Admin' || role === 'Technician';
 
   return (
     <>
@@ -68,10 +71,12 @@ export default function CustomersPage() {
                 View, add, and manage your customers.
               </CardDescription>
             </div>
-            <Button size="sm" className="gap-1" onClick={() => setAddDialogOpen(true)}>
-              <PlusCircle className="h-4 w-4" />
-              Add Customer
-            </Button>
+            {canManage && (
+              <Button size="sm" className="gap-1" onClick={() => setAddDialogOpen(true)}>
+                <PlusCircle className="h-4 w-4" />
+                Add Customer
+              </Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -82,9 +87,11 @@ export default function CustomersPage() {
                 <TableHead>PPPoE User</TableHead>
                 <TableHead>Installation Date</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead>
-                  <span className="sr-only">Actions</span>
-                </TableHead>
+                {canManage && (
+                  <TableHead>
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
+                )}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -107,30 +114,32 @@ export default function CustomersPage() {
                     <TableCell>
                       {getStatusBadge(customer.status)}
                     </TableCell>
-                    <TableCell>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button aria-haspopup="true" size="icon" variant="ghost">
-                            <MoreHorizontal className="h-4 w-4" />
-                            <span className="sr-only">Toggle menu</span>
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                          <DropdownMenuItem>View Details</DropdownMenuItem>
-                          <DropdownMenuItem>Edit</DropdownMenuItem>
-                          <DropdownMenuItem>View Payments</DropdownMenuItem>
-                          <DropdownMenuItem className='text-destructive'>Suspend</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
+                    {canManage && (
+                      <TableCell>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button aria-haspopup="true" size="icon" variant="ghost">
+                              <MoreHorizontal className="h-4 w-4" />
+                              <span className="sr-only">Toggle menu</span>
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                            <DropdownMenuItem>View Details</DropdownMenuItem>
+                            <DropdownMenuItem>Edit</DropdownMenuItem>
+                            <DropdownMenuItem>View Payments</DropdownMenuItem>
+                            <DropdownMenuItem className='text-destructive'>Suspend</DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))
               ) : (
                 !isLoading && (
                   <TableRow>
                     <TableCell colSpan={5} className="text-center">
-                      No customers found. Click "Add Customer" to get started.
+                      No customers found. {canManage && 'Click "Add Customer" to get started.'}
                     </TableCell>
                   </TableRow>
                 )

@@ -2,9 +2,9 @@
 
 import React, { DependencyList, createContext, useContext, ReactNode, useMemo, useState, useEffect } from 'react';
 import { FirebaseApp } from 'firebase/app';
-import { Firestore } from 'firebase/firestore';
+import { Firestore, doc, getDoc } from 'firebase/firestore';
 import { Auth, User, onAuthStateChanged } from 'firebase/auth';
-import { FirebaseErrorListener } from '@/components/FirebaseErrorListener'
+import { FirebaseErrorListener } from '@/components/FirebaseErrorListener';
 
 interface FirebaseProviderProps {
   children: ReactNode;
@@ -18,6 +18,8 @@ interface UserAuthState {
   user: User | null;
   isUserLoading: boolean;
   userError: Error | null;
+  role: string | null;
+  isRoleLoading: boolean;
 }
 
 // Combined state for the Firebase context
@@ -30,6 +32,8 @@ export interface FirebaseContextState {
   user: User | null;
   isUserLoading: boolean; // True during initial auth check
   userError: Error | null; // Error from auth listener
+  role: string | null;
+  isRoleLoading: boolean;
 }
 
 // Return type for useFirebase()
@@ -40,13 +44,17 @@ export interface FirebaseServicesAndUser {
   user: User | null;
   isUserLoading: boolean;
   userError: Error | null;
+  role: string | null;
+  isRoleLoading: boolean;
 }
 
 // Return type for useUser() - specific to user auth state
-export interface UserHookResult { // Renamed from UserAuthHookResult for consistency if desired, or keep as UserAuthHookResult
+export interface UserHookResult {
   user: User | null;
   isUserLoading: boolean;
   userError: Error | null;
+  role: string | null;
+  isRoleLoading: boolean;
 }
 
 // React Context
@@ -65,29 +73,60 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
     user: null,
     isUserLoading: true, // Start loading until first auth event
     userError: null,
+    role: null,
+    isRoleLoading: true,
   });
 
   // Effect to subscribe to Firebase auth state changes
   useEffect(() => {
-    if (!auth) { // If no Auth service instance, cannot determine user state
-      setUserAuthState({ user: null, isUserLoading: false, userError: new Error("Auth service not provided.") });
+    if (!auth || !firestore) {
+      setUserAuthState({ user: null, isUserLoading: false, userError: new Error("Auth or Firestore service not provided."), role: null, isRoleLoading: false });
       return;
     }
 
-    setUserAuthState({ user: null, isUserLoading: true, userError: null }); // Reset on auth instance change
+    setUserAuthState({ user: null, isUserLoading: true, userError: null, role: null, isRoleLoading: true }); // Reset on auth instance change
 
     const unsubscribe = onAuthStateChanged(
       auth,
-      (firebaseUser) => { // Auth state determined
-        setUserAuthState({ user: firebaseUser, isUserLoading: false, userError: null });
+      async (firebaseUser) => {
+        if (firebaseUser) {
+          setUserAuthState(prev => ({ ...prev, user: firebaseUser, isUserLoading: false, userError: null, isRoleLoading: true }));
+
+          // Fetch role
+          const adminRef = doc(firestore, 'roles_admin', firebaseUser.uid);
+          const techRef = doc(firestore, 'roles_technician', firebaseUser.uid);
+
+          try {
+              const adminDoc = await getDoc(adminRef);
+              if (adminDoc.exists()) {
+                  setUserAuthState(prev => ({ ...prev, role: 'Admin', isRoleLoading: false }));
+                  return;
+              }
+
+              const techDoc = await getDoc(techRef);
+              if (techDoc.exists()) {
+                  setUserAuthState(prev => ({ ...prev, role: 'Technician', isRoleLoading: false }));
+                  return;
+              }
+              // default to customer
+              setUserAuthState(prev => ({ ...prev, role: 'Customer', isRoleLoading: false }));
+
+          } catch (error) {
+              console.error("FirebaseProvider: Role fetching error:", error);
+              setUserAuthState(prev => ({ ...prev, userError: error as Error, isRoleLoading: false }));
+          }
+        } else {
+          // No user
+          setUserAuthState({ user: null, isUserLoading: false, userError: null, role: null, isRoleLoading: false });
+        }
       },
       (error) => { // Auth listener error
         console.error("FirebaseProvider: onAuthStateChanged error:", error);
-        setUserAuthState({ user: null, isUserLoading: false, userError: error });
+        setUserAuthState({ user: null, isUserLoading: false, userError: error, role: null, isRoleLoading: false });
       }
     );
     return () => unsubscribe(); // Cleanup
-  }, [auth]); // Depends on the auth instance
+  }, [auth, firestore]); // Depends on the auth and firestore instance
 
   // Memoize the context value
   const contextValue = useMemo((): FirebaseContextState => {
@@ -100,6 +139,8 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
       user: userAuthState.user,
       isUserLoading: userAuthState.isUserLoading,
       userError: userAuthState.userError,
+      role: userAuthState.role,
+      isRoleLoading: userAuthState.isRoleLoading,
     };
   }, [firebaseApp, firestore, auth, userAuthState]);
 
@@ -133,6 +174,8 @@ export const useFirebase = (): FirebaseServicesAndUser => {
     user: context.user,
     isUserLoading: context.isUserLoading,
     userError: context.userError,
+    role: context.role,
+    isRoleLoading: context.isRoleLoading,
   };
 };
 
@@ -168,9 +211,9 @@ export function useMemoFirebase<T>(factory: () => T, deps: DependencyList): T | 
 /**
  * Hook specifically for accessing the authenticated user's state.
  * This provides the User object, loading status, and any auth errors.
- * @returns {UserHookResult} Object with user, isUserLoading, userError.
+ * @returns {UserHookResult} Object with user, isUserLoading, userError, role, and isRoleLoading.
  */
-export const useUser = (): UserHookResult => { // Renamed from useAuthUser
-  const { user, isUserLoading, userError } = useFirebase(); // Leverages the main hook
-  return { user, isUserLoading, userError };
+export const useUser = (): UserHookResult => {
+  const { user, isUserLoading, userError, role, isRoleLoading } = useFirebase();
+  return { user, isUserLoading, userError, role, isRoleLoading };
 };

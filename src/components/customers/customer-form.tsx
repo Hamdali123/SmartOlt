@@ -28,6 +28,7 @@ const customerSchema = z.object({
   contactEmail: z.string().email('Invalid email address'),
   contactPhone: z.string().optional(),
   pppoeUsername: z.string().min(1, 'PPPoE Username is required'),
+  pppoePassword: z.string().min(1, 'PPPoE Password is required'),
   internetPackageId: z.string().min(1, 'Package ID is required'),
   installationDate: z.string().min(1, 'Installation date is required'),
 });
@@ -49,6 +50,7 @@ export function CustomerForm({ onFinished }: CustomerFormProps) {
       contactEmail: '',
       contactPhone: '',
       pppoeUsername: '',
+      pppoePassword: '',
       internetPackageId: 'basic-50mb',
       installationDate: new Date().toISOString().split('T')[0],
     },
@@ -59,14 +61,16 @@ export function CustomerForm({ onFinished }: CustomerFormProps) {
   const onSubmit = async (values: CustomerFormValues) => {
     if (!firestore) return;
 
-    const customerData: Omit<Customer, 'id'> & { createdAt: any } = {
+    const customerData: Omit<Customer, 'id' | 'createdAt'> = {
       ...values,
       status: 'Active',
       installationDate: Timestamp.fromDate(new Date(values.installationDate)),
-      createdAt: serverTimestamp(),
     };
     
-    addDoc(collection(firestore, 'customers'), customerData)
+    addDoc(collection(firestore, 'customers'), {
+      ...customerData,
+      createdAt: serverTimestamp(),
+    })
       .then(() => {
         toast({
           title: 'Customer Added',
@@ -143,6 +147,19 @@ export function CustomerForm({ onFinished }: CustomerFormProps) {
               <FormLabel>PPPoE Username</FormLabel>
               <FormControl>
                 <Input placeholder="e.g., john@fiberlink" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="pppoePassword"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>PPPoE Password</FormLabel>
+              <FormControl>
+                <Input type="password" placeholder="••••••••" {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>

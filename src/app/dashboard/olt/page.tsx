@@ -26,7 +26,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { MoreHorizontal, PlusCircle, Loader2 } from 'lucide-react';
-import { useFirestore, useCollection, useMemoFirebase, type WithId } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, type WithId, useUser } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import type { Olt } from '@/lib/definitions';
 import { OltForm } from '@/components/olt/olt-form';
@@ -48,6 +48,7 @@ const getStatusBadge = (status: Olt['status']) => {
 export default function OltPage() {
   const [isAddDialogOpen, setAddDialogOpen] = useState(false);
   const firestore = useFirestore();
+  const { role } = useUser();
 
   const oltsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -55,6 +56,8 @@ export default function OltPage() {
   }, [firestore]);
 
   const { data: olts, isLoading } = useCollection<Olt>(oltsQuery);
+
+  const canManage = role === 'Admin' || role === 'Technician';
 
   return (
     <>
@@ -67,10 +70,12 @@ export default function OltPage() {
                 Manage your Optical Line Terminals.
               </CardDescription>
             </div>
-            <Button size="sm" className="gap-1" onClick={() => setAddDialogOpen(true)}>
-              <PlusCircle className="h-4 w-4" />
-              Add OLT
-            </Button>
+            {canManage && (
+              <Button size="sm" className="gap-1" onClick={() => setAddDialogOpen(true)}>
+                <PlusCircle className="h-4 w-4" />
+                Add OLT
+              </Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -82,9 +87,11 @@ export default function OltPage() {
                 <TableHead>Brand</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Location</TableHead>
-                <TableHead>
-                  <span className="sr-only">Actions</span>
-                </TableHead>
+                {canManage && (
+                  <TableHead>
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
+                )}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -106,28 +113,30 @@ export default function OltPage() {
                     <TableCell>{olt.brand}</TableCell>
                     <TableCell>{getStatusBadge(olt.status)}</TableCell>
                     <TableCell>{olt.location || 'N/A'}</TableCell>
-                    <TableCell>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button aria-haspopup="true" size="icon" variant="ghost">
-                            <MoreHorizontal className="h-4 w-4" />
-                            <span className="sr-only">Toggle menu</span>
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                          <DropdownMenuItem>Edit</DropdownMenuItem>
-                          <DropdownMenuItem className="text-destructive">Delete</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
+                    {canManage && (
+                      <TableCell>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button aria-haspopup="true" size="icon" variant="ghost">
+                              <MoreHorizontal className="h-4 w-4" />
+                              <span className="sr-only">Toggle menu</span>
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                            <DropdownMenuItem>Edit</DropdownMenuItem>
+                            {role === 'Admin' && <DropdownMenuItem className="text-destructive">Delete</DropdownMenuItem>}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))
               ) : (
                 !isLoading && (
                   <TableRow>
                     <TableCell colSpan={6} className="text-center">
-                      No OLTs found. Click "Add OLT" to get started.
+                      No OLTs found. {canManage && 'Click "Add OLT" to get started.'}
                     </TableCell>
                   </TableRow>
                 )
