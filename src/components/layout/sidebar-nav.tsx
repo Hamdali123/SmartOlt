@@ -56,8 +56,6 @@ export function SidebarNav() {
     )
   }
 
-  const visibleNavItems = navItems.filter(item => role && item.roles.includes(role));
-
   return (
     <Sidebar>
       <SidebarHeader>
@@ -72,19 +70,34 @@ export function SidebarNav() {
         </div>
       </SidebarHeader>
       <SidebarMenu>
-        {visibleNavItems.map((item) => (
-          <SidebarMenuItem key={item.href}>
-            <Link href={item.href} legacyBehavior passHref>
-              <SidebarMenuButton
-                isActive={pathname.startsWith(item.href) && (item.href === '/dashboard' ? pathname === item.href : true)}
-                tooltip={item.label}
-              >
-                <item.icon className="size-5 shrink-0" />
-                <span>{item.label}</span>
-              </SidebarMenuButton>
-            </Link>
-          </SidebarMenuItem>
-        ))}
+        {navItems.map((item) => {
+          const isAllowed = role && item.roles.includes(role);
+
+          const buttonElement = (
+            <SidebarMenuButton
+              isActive={isAllowed && pathname.startsWith(item.href) && (item.href === '/dashboard' ? pathname === item.href : true)}
+              tooltip={!isAllowed ? `${item.label} (Admin/Tech only)` : item.label}
+              disabled={!isAllowed}
+            >
+              <item.icon className="size-5 shrink-0" />
+              <span>{item.label}</span>
+            </SidebarMenuButton>
+          );
+          
+          return (
+            <SidebarMenuItem key={item.href}>
+              {isAllowed ? (
+                <Link href={item.href} legacyBehavior passHref>
+                  {buttonElement}
+                </Link>
+              ) : (
+                // When not allowed, don't wrap with Link to prevent navigation.
+                // The disabled button will not be clickable and tooltip will explain why.
+                buttonElement
+              )}
+            </SidebarMenuItem>
+          )
+        })}
       </SidebarMenu>
     </Sidebar>
   );
