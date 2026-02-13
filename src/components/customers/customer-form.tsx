@@ -1,0 +1,173 @@
+'use client';
+
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { useFirestore } from '@/firebase';
+import { addDoc, collection, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
+import { Loader2 } from 'lucide-react';
+import type { Customer } from '@/lib/definitions';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
+import { Textarea } from '../ui/textarea';
+
+const customerSchema = z.object({
+  name: z.string().min(1, 'Name is required'),
+  address: z.string().min(1, 'Address is required'),
+  contactEmail: z.string().email('Invalid email address'),
+  contactPhone: z.string().optional(),
+  pppoeUsername: z.string().min(1, 'PPPoE Username is required'),
+  internetPackageId: z.string().min(1, 'Package ID is required'),
+  installationDate: z.string().min(1, 'Installation date is required'),
+});
+
+type CustomerFormValues = z.infer<typeof customerSchema>;
+
+interface CustomerFormProps {
+  onFinished: () => void;
+}
+
+export function CustomerForm({ onFinished }: CustomerFormProps) {
+  const firestore = useFirestore();
+  const { toast } = useToast();
+  const form = useForm<CustomerFormValues>({
+    resolver: zodResolver(customerSchema),
+    defaultValues: {
+      name: '',
+      address: '',
+      contactEmail: '',
+      contactPhone: '',
+      pppoeUsername: '',
+      internetPackageId: 'basic-50mb',
+      installationDate: new Date().toISOString().split('T')[0],
+    },
+  });
+
+  const { isSubmitting } = form.formState;
+
+  const onSubmit = async (values: CustomerFormValues) => {
+    if (!firestore) return;
+
+    const customerData: Omit<Customer, 'id'> & { createdAt: any } = {
+      ...values,
+      status: 'Active',
+      installationDate: Timestamp.fromDate(new Date(values.installationDate)),
+      createdAt: serverTimestamp(),
+    };
+    
+    addDoc(collection(firestore, 'customers'), customerData)
+      .then(() => {
+        toast({
+          title: 'Customer Added',
+          description: `Customer "${values.name}" has been successfully registered.`,
+        });
+        onFinished();
+      })
+      .catch((error) => {
+        console.error('Error adding customer:', error);
+
+        const contextualError = new FirestorePermissionError({
+          path: 'customers',
+          operation: 'create',
+          requestResourceData: customerData,
+        });
+
+        errorEmitter.emit('permission-error', contextualError);
+        
+        toast({
+          variant: 'destructive',
+          title: 'Error',
+          description: 'Failed to add customer. You may not have the required permissions.',
+        });
+      });
+  };
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3">
+        <FormField
+          control={form.control}
+          name="name"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Full Name</FormLabel>
+              <FormControl>
+                <Input placeholder="e.g., John Doe" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="address"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Address</FormLabel>
+              <FormControl>
+                <Textarea placeholder="e.g., 123 Main St, Jakarta" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="contactEmail"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Email</FormLabel>
+              <FormControl>
+                <Input placeholder="e.g., john.doe@example.com" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="pppoeUsername"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>PPPoE Username</FormLabel>
+              <FormControl>
+                <Input placeholder="e.g., john@fiberlink" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="installationDate"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Installation Date</FormLabel>
+              <FormControl>
+                <Input type="date" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <div className="flex justify-end pt-2">
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {isSubmitting ? 'Saving...' : 'Save Customer'}
+          </Button>
+        </div>
+      </form>
+    </Form>
+  );
+}

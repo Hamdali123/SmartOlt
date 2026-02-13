@@ -1,3 +1,6 @@
+'use client';
+
+import React from 'react';
 import {
   Table,
   TableBody,
@@ -22,9 +25,11 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { MoreHorizontal, FileDown, PlusCircle } from 'lucide-react';
-import { mockInvoices } from '@/lib/placeholder-data';
-import { cn } from '@/lib/utils';
+import { MoreHorizontal, FileDown, PlusCircle, Loader2 } from 'lucide-react';
+import { useFirestore, useCollection, useMemoFirebase, type WithId } from '@/firebase';
+import { collection } from 'firebase/firestore';
+import type { Invoice } from '@/lib/definitions';
+import { format } from 'date-fns';
 
 function getStatusBadge(status: 'Paid' | 'Unpaid' | 'Overdue') {
   switch (status) {
@@ -38,6 +43,15 @@ function getStatusBadge(status: 'Paid' | 'Unpaid' | 'Overdue') {
 }
 
 export default function BillingPage() {
+  const firestore = useFirestore();
+
+  const invoicesQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'invoices');
+  }, [firestore]);
+
+  const { data: invoices, isLoading } = useCollection<Invoice>(invoicesQuery);
+
   return (
     <Card>
       <CardHeader>
@@ -74,34 +88,54 @@ export default function BillingPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {mockInvoices.map((invoice) => (
-              <TableRow key={invoice.id}>
-                <TableCell className="font-medium">{invoice.customerName}</TableCell>
-                <TableCell>
-                  {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(invoice.amount)}
-                </TableCell>
-                <TableCell>{invoice.dueDate}</TableCell>
-                <TableCell>
-                  {getStatusBadge(invoice.status)}
-                </TableCell>
-                <TableCell>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button aria-haspopup="true" size="icon" variant="ghost">
-                        <MoreHorizontal className="h-4 w-4" />
-                        <span className="sr-only">Toggle menu</span>
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                      <DropdownMenuItem>View Details</DropdownMenuItem>
-                      <DropdownMenuItem>Mark as Paid</DropdownMenuItem>
-                      <DropdownMenuItem>Send Reminder</DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </TableCell>
-              </TableRow>
-            ))}
+             {isLoading && (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center">
+                    <div className="flex justify-center items-center p-4">
+                      <Loader2 className="h-6 w-6 animate-spin" />
+                      <span className="ml-2">Loading Invoices...</span>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              )}
+              {!isLoading && invoices && invoices.length > 0 ? (
+                invoices.map((invoice: WithId<Invoice>) => (
+                  <TableRow key={invoice.id}>
+                    <TableCell className="font-medium">{invoice.customerName || invoice.customerId}</TableCell>
+                    <TableCell>
+                      {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(invoice.amount)}
+                    </TableCell>
+                    <TableCell>{invoice.dueDate?.toDate ? format(invoice.dueDate.toDate(), 'PPP') : 'N/A'}</TableCell>
+                    <TableCell>
+                      {getStatusBadge(invoice.status as any)}
+                    </TableCell>
+                    <TableCell>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button aria-haspopup="true" size="icon" variant="ghost">
+                            <MoreHorizontal className="h-4 w-4" />
+                            <span className="sr-only">Toggle menu</span>
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                          <DropdownMenuItem>View Details</DropdownMenuItem>
+                          <DropdownMenuItem>Mark as Paid</DropdownMenuItem>
+                          <DropdownMenuItem>Send Reminder</DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))
+               ) : (
+                !isLoading && (
+                  <TableRow>
+                    <TableCell colSpan={5} className="text-center">
+                      No invoices found.
+                    </TableCell>
+                  </TableRow>
+                )
+              )}
           </TableBody>
         </Table>
       </CardContent>

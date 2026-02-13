@@ -1,0 +1,158 @@
+'use client';
+
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
+import { Loader2 } from 'lucide-react';
+import type { Onu, Olt } from '@/lib/definitions';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
+
+const onuSchema = z.object({
+  serialNumber: z.string().min(1, 'Serial number is required'),
+  macAddress: z.string().regex(/^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$/, 'Invalid MAC address'),
+  oltId: z.string().min(1, 'OLT is required'),
+});
+
+type OnuFormValues = z.infer<typeof onuSchema>;
+
+interface OnuFormProps {
+  onFinished: () => void;
+}
+
+export function OnuForm({ onFinished }: OnuFormProps) {
+  const firestore = useFirestore();
+  const { toast } = useToast();
+
+  const oltsQuery = useMemoFirebase(() => firestore ? collection(firestore, 'olts') : null, [firestore]);
+  const { data: olts, isLoading: isLoadingOlts } = useCollection<Olt>(oltsQuery);
+
+  const form = useForm<OnuFormValues>({
+    resolver: zodResolver(onuSchema),
+    defaultValues: {
+      serialNumber: '',
+      macAddress: '',
+      oltId: '',
+    },
+  });
+
+  const { isSubmitting } = form.formState;
+
+  const onSubmit = async (values: OnuFormValues) => {
+    if (!firestore) return;
+
+    const onuData: Omit<Onu, 'id'> & { createdAt: any } = {
+      ...values,
+      status: 'Offline',
+      provisionedStatus: 'Pending',
+      createdAt: serverTimestamp(),
+    };
+    
+    addDoc(collection(firestore, 'onus'), onuData)
+      .then(() => {
+        toast({
+          title: 'ONU Added',
+          description: `ONU "${values.serialNumber}" has been successfully registered.`,
+        });
+        onFinished();
+      })
+      .catch((error) => {
+        console.error('Error adding ONU:', error);
+
+        const contextualError = new FirestorePermissionError({
+          path: 'onus',
+          operation: 'create',
+          requestResourceData: onuData,
+        });
+
+        errorEmitter.emit('permission-error', contextualError);
+        
+        toast({
+          variant: 'destructive',
+          title: 'Error',
+          description: 'Failed to add ONU. You may not have the required permissions.',
+        });
+      });
+  };
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <FormField
+          control={form.control}
+          name="serialNumber"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Serial Number</FormLabel>
+              <FormControl>
+                <Input placeholder="e.g., HWTC12345678" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="macAddress"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>MAC Address</FormLabel>
+              <FormControl>
+                <Input placeholder="e.g., AA:BB:CC:DD:EE:FF" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="oltId"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Connected OLT</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isLoadingOlts}>
+                <FormControl>
+                  <SelectTrigger>
+                    <SelectValue placeholder={isLoadingOlts ? "Loading OLTs..." : "Select an OLT"} />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  {olts?.map(olt => (
+                    <SelectItem key={olt.id} value={olt.id}>{olt.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <div className="flex justify-end">
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {isSubmitting ? 'Saving...' : 'Save ONU'}
+          </Button>
+        </div>
+      </form>
+    </Form>
+  );
+}

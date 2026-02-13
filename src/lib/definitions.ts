@@ -13,29 +13,36 @@ export type Onu = {
   serialNumber: string;
   macAddress: string;
   oltId: string;
-  customer: string;
-  status: 'Online' | 'Offline';
-  rxPower: number;
-  txPower: number;
+  customerId?: string; // Can be unassigned
+  customerName?: string; // Denormalized for display
+  status: 'Online' | 'Offline' | 'Alert';
+  provisionedStatus: 'Pending' | 'Provisioned' | 'Failed';
+  rxPower?: number;
+  txPower?: number;
 };
 
 export type Customer = {
-  id: string;
+  id:string;
   name: string;
   address: string;
-  package: string;
-  price: number;
-  status: 'Active' | 'Suspended';
-  pppoeUser: string;
+  contactEmail: string;
+  contactPhone?: string;
+  internetPackageId: string;
+  status: 'Active' | 'Suspended' | 'Deactivated';
+  pppoeUsername: string;
+  installationDate: any; // For Firestore timestamp compatibility
+  linkedAuthId?: string;
 };
 
 export type Invoice = {
   id: string;
-  customerName: string;
+  invoiceNumber: string;
+  customerId: string;
+  customerName?: string; // Denormalized for display
   amount: number;
-  dueDate: string;
+  dueDate: any;
   status: 'Paid' | 'Unpaid' | 'Overdue';
-  paidDate?: string;
+  paidDate?: any;
 };
 
 export type ActivityLog = {
@@ -44,4 +51,14 @@ export type ActivityLog = {
   action: string;
   timestamp: string;
   details: string;
+};
+
+export type InternetPackage = {
+  id: string;
+  name: string;
+  speedDownloadMbps: number;
+  speedUploadMbps: number;
+  price: number;
+  isActive: boolean;
+  pppoeProfileName?: string;
 };
