@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -20,8 +21,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { useFirestore, useCollection, useMemoFirebase, type WithId } from '@/firebase';
+import { addDoc, collection, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import type { Onu, Olt } from '@/lib/definitions';
@@ -38,11 +39,13 @@ type OnuFormValues = z.infer<typeof onuSchema>;
 
 interface OnuFormProps {
   onFinished: () => void;
+  onu?: WithId<Onu> | null;
 }
 
-export function OnuForm({ onFinished }: OnuFormProps) {
+export function OnuForm({ onFinished, onu }: OnuFormProps) {
   const firestore = useFirestore();
   const { toast } = useToast();
+  const isEditMode = !!onu;
 
   const oltsQuery = useMemoFirebase(() => firestore ? collection(firestore, 'olts') : null, [firestore]);
   const { data: olts, isLoading: isLoadingOlts } = useCollection<Olt>(oltsQuery);
@@ -56,43 +59,85 @@ export function OnuForm({ onFinished }: OnuFormProps) {
     },
   });
 
+   useEffect(() => {
+    if (isEditMode && onu) {
+      form.reset({
+        serialNumber: onu.serialNumber,
+        macAddress: onu.macAddress,
+        oltId: onu.oltId,
+      });
+    } else {
+      form.reset({
+        serialNumber: '',
+        macAddress: '',
+        oltId: '',
+      });
+    }
+  }, [onu, isEditMode, form]);
+
+
   const { isSubmitting } = form.formState;
 
   const onSubmit = async (values: OnuFormValues) => {
     if (!firestore) return;
 
-    const onuData: Omit<Onu, 'id'> & { createdAt: any } = {
-      ...values,
-      status: 'Offline',
-      provisionedStatus: 'Pending',
-      createdAt: serverTimestamp(),
-    };
-    
-    addDoc(collection(firestore, 'onus'), onuData)
-      .then(() => {
-        toast({
-          title: 'ONU Added',
-          description: `ONU "${values.serialNumber}" has been successfully registered.`,
-        });
-        onFinished();
-      })
-      .catch((error) => {
-        console.error('Error adding ONU:', error);
+    if (isEditMode && onu) {
+       const onuRef = doc(firestore, 'onus', onu.id);
+       const updateData = { ...values, updatedAt: serverTimestamp() };
 
-        const contextualError = new FirestorePermissionError({
-          path: 'onus',
-          operation: 'create',
-          requestResourceData: onuData,
+       updateDoc(onuRef, updateData)
+        .then(() => {
+          toast({
+            title: 'ONU Updated',
+            description: `ONU "${values.serialNumber}" has been successfully updated.`,
+          });
+          onFinished();
+        })
+        .catch(() => {
+          const contextualError = new FirestorePermissionError({
+            path: onuRef.path,
+            operation: 'update',
+            requestResourceData: updateData,
+          });
+          errorEmitter.emit('permission-error', contextualError);
+          toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'Failed to update ONU.',
+          });
         });
+    } else {
+      const onuData: Omit<Onu, 'id'> & { createdAt: any, updatedAt?: any } = {
+        ...values,
+        status: 'Offline',
+        provisionedStatus: 'Pending',
+        createdAt: serverTimestamp(),
+      };
+      
+      addDoc(collection(firestore, 'onus'), onuData)
+        .then(() => {
+          toast({
+            title: 'ONU Added',
+            description: `ONU "${values.serialNumber}" has been successfully registered.`,
+          });
+          onFinished();
+        })
+        .catch((error) => {
+          const contextualError = new FirestorePermissionError({
+            path: 'onus',
+            operation: 'create',
+            requestResourceData: onuData,
+          });
 
-        errorEmitter.emit('permission-error', contextualError);
-        
-        toast({
-          variant: 'destructive',
-          title: 'Error',
-          description: 'Failed to add ONU. You may not have the required permissions.',
+          errorEmitter.emit('permission-error', contextualError);
+          
+          toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'Failed to add ONU. You may not have the required permissions.',
+          });
         });
-      });
+      }
   };
 
   return (
@@ -149,7 +194,7 @@ export function OnuForm({ onFinished }: OnuFormProps) {
         <div className="flex justify-end">
           <Button type="submit" disabled={isSubmitting}>
             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {isSubmitting ? 'Saving...' : 'Save ONU'}
+            {isSubmitting ? 'Saving...' : (isEditMode ? 'Save Changes' : 'Save ONU')}
           </Button>
         </div>
       </form>

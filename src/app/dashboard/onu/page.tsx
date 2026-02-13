@@ -58,7 +58,8 @@ const getStatusBadge = (status: Onu['status']) => {
 };
 
 export default function OnuPage() {
-  const [isAddDialogOpen, setAddDialogOpen] = useState(false);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [onuToEdit, setOnuToEdit] = useState<WithId<Onu> | null>(null);
   const [onuToDelete, setOnuToDelete] = useState<WithId<Onu> | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   
@@ -74,6 +75,16 @@ export default function OnuPage() {
   const { data: onus, isLoading } = useCollection<Onu>(onusQuery);
 
   const canManage = role === 'Admin' || role === 'Technician';
+
+  const handleOpenAddForm = () => {
+    setOnuToEdit(null);
+    setIsFormOpen(true);
+  };
+  
+  const handleOpenEditForm = (onu: WithId<Onu>) => {
+    setOnuToEdit(onu);
+    setIsFormOpen(true);
+  };
 
   const handleDeleteOnu = () => {
     if (!firestore || !onuToDelete) return;
@@ -123,7 +134,7 @@ export default function OnuPage() {
                   <Scan className="h-4 w-4" />
                   Auto Detect
                 </Button>
-                <Button size="sm" className="gap-1" onClick={() => setAddDialogOpen(true)}>
+                <Button size="sm" className="gap-1" onClick={handleOpenAddForm}>
                   <PlusCircle className="h-4 w-4" />
                   Add ONU
                 </Button>
@@ -179,7 +190,7 @@ export default function OnuPage() {
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                            <DropdownMenuItem>Edit</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleOpenEditForm(onu)}>Edit</DropdownMenuItem>
                             <DropdownMenuItem>Bind to Customer</DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem className="text-destructive" onClick={() => setOnuToDelete(onu)}>Delete</DropdownMenuItem>
@@ -203,16 +214,16 @@ export default function OnuPage() {
         </CardContent>
       </Card>
       
-      {/* Add ONU Dialog */}
-      <Dialog open={isAddDialogOpen} onOpenChange={setAddDialogOpen}>
+      {/* Add/Edit ONU Dialog */}
+      <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
-            <DialogTitle>Add New ONU</DialogTitle>
+            <DialogTitle>{onuToEdit ? 'Edit ONU' : 'Add New ONU'}</DialogTitle>
             <DialogDescription>
-              Fill in the details below to register a new ONU.
+              {onuToEdit ? 'Update the details for this ONU.' : 'Fill in the details below to register a new ONU.'}
             </DialogDescription>
           </DialogHeader>
-          <OnuForm onFinished={() => setAddDialogOpen(false)} />
+          <OnuForm onFinished={() => setIsFormOpen(false)} onu={onuToEdit} />
         </DialogContent>
       </Dialog>
       

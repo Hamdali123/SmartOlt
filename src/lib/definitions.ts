@@ -11,6 +11,7 @@ export type Olt = {
   snmpCommunity: string;
   location?: string;
   createdAt: Timestamp;
+  updatedAt?: Timestamp;
 };
 
 export type Onu = {
@@ -26,6 +27,7 @@ export type Onu = {
   rxPower?: number;
   txPower?: number;
   createdAt: Timestamp;
+  updatedAt?: Timestamp;
 };
 
 export type Customer = {
@@ -41,6 +43,7 @@ export type Customer = {
   installationDate: Timestamp;
   linkedAuthId?: string;
   createdAt: Timestamp;
+  updatedAt?: Timestamp;
 };
 
 export type Invoice = {
@@ -53,6 +56,7 @@ export type Invoice = {
   dueDate: Timestamp;
   status: 'Paid' | 'Unpaid' | 'Overdue';
   paidDate?: Timestamp;
+  updatedAt?: Timestamp;
 };
 
 // This type now matches the Firestore entity for easier mapping
