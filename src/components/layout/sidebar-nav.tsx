@@ -76,7 +76,7 @@ export function SidebarNav() {
           const buttonElement = (
             <SidebarMenuButton
               isActive={isAllowed && pathname.startsWith(item.href) && (item.href === '/dashboard' ? pathname === item.href : true)}
-              tooltip={!isAllowed ? `${item.label} (Admin/Tech only)` : item.label}
+              tooltip={!isAllowed ? `${item.label} (Access Restricted)` : item.label}
               disabled={!isAllowed}
             >
               <item.icon className="size-5 shrink-0" />
@@ -87,7 +87,7 @@ export function SidebarNav() {
           return (
             <SidebarMenuItem key={item.href}>
               {isAllowed ? (
-                <Link href={item.href} legacyBehavior passHref>
+                <Link href={item.href}>
                   {buttonElement}
                 </Link>
               ) : (
