@@ -7,6 +7,7 @@ import { ActivityLog } from '@/components/dashboard/activity-log';
 import { useFirestore, useCollection, useMemoFirebase, type WithId, useUser } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import type { Olt, Onu, Customer } from '@/lib/definitions';
+import { cn } from '@/lib/utils';
 
 export default function DashboardPage() {
   const firestore = useFirestore();
@@ -43,12 +44,14 @@ export default function DashboardPage() {
         <StatCard title="Active/Offline ONU" value={<StatDisplay value={`${activeOnus} / ${offlineOnus}`} />} icon={WifiOff} />
       </div>
       <div className="grid gap-4 md:gap-8 lg:grid-cols-2 xl:grid-cols-3">
-        <div className="xl:col-span-2">
+        <div className={cn("xl:col-span-2", !canViewAllStats && "xl:col-span-3")}>
           <MonitoringChart />
         </div>
-        <div>
-          <ActivityLog />
-        </div>
+        {canViewAllStats && (
+          <div>
+            <ActivityLog />
+          </div>
+        )}
       </div>
     </div>
   );
