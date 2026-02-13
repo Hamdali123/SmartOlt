@@ -1,5 +1,6 @@
 'use client';
 
+import React, { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -13,14 +14,16 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { useFirestore } from '@/firebase';
-import { addDoc, collection, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { useFirestore, type WithId } from '@/firebase';
+import { addDoc, collection, doc, serverTimestamp, Timestamp, updateDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import type { Customer } from '@/lib/definitions';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { Textarea } from '../ui/textarea';
+import { format } from 'date-fns';
+
 
 const customerSchema = z.object({
   name: z.string().min(1, 'Name is required'),
@@ -28,7 +31,7 @@ const customerSchema = z.object({
   contactEmail: z.string().email('Invalid email address'),
   contactPhone: z.string().optional(),
   pppoeUsername: z.string().min(1, 'PPPoE Username is required'),
-  pppoePassword: z.string().min(1, 'PPPoE Password is required'),
+  pppoePassword: z.string().min(6, 'PPPoE Password must be at least 6 characters').optional().or(z.literal('')),
   internetPackageId: z.string().min(1, 'Package ID is required'),
   installationDate: z.string().min(1, 'Installation date is required'),
 });
@@ -37,11 +40,14 @@ type CustomerFormValues = z.infer<typeof customerSchema>;
 
 interface CustomerFormProps {
   onFinished: () => void;
+  customer?: WithId<Customer> | null;
 }
 
-export function CustomerForm({ onFinished }: CustomerFormProps) {
+export function CustomerForm({ onFinished, customer }: CustomerFormProps) {
   const firestore = useFirestore();
   const { toast } = useToast();
+  const isEditMode = !!customer;
+
   const form = useForm<CustomerFormValues>({
     resolver: zodResolver(customerSchema),
     defaultValues: {
@@ -51,50 +57,113 @@ export function CustomerForm({ onFinished }: CustomerFormProps) {
       contactPhone: '',
       pppoeUsername: '',
       pppoePassword: '',
-      internetPackageId: 'basic-50mb',
+      internetPackageId: 'basic-50mb', // Consider making this dynamic
       installationDate: new Date().toISOString().split('T')[0],
     },
   });
+
+  useEffect(() => {
+    if (isEditMode && customer) {
+      form.reset({
+        name: customer.name,
+        address: customer.address,
+        contactEmail: customer.contactEmail,
+        contactPhone: customer.contactPhone || '',
+        pppoeUsername: customer.pppoeUsername,
+        pppoePassword: '', // Don't pre-fill password for security
+        internetPackageId: customer.internetPackageId,
+        installationDate: customer.installationDate?.toDate ? format(customer.installationDate.toDate(), 'yyyy-MM-dd') : '',
+      });
+    } else {
+      form.reset({
+        name: '',
+        address: '',
+        contactEmail: '',
+        contactPhone: '',
+        pppoeUsername: '',
+        pppoePassword: '',
+        internetPackageId: 'basic-50mb',
+        installationDate: new Date().toISOString().split('T')[0],
+      });
+    }
+  }, [customer, isEditMode, form]);
+
 
   const { isSubmitting } = form.formState;
 
   const onSubmit = async (values: CustomerFormValues) => {
     if (!firestore) return;
 
-    const customerData: Omit<Customer, 'id' | 'createdAt'> = {
-      ...values,
-      status: 'Active',
-      installationDate: Timestamp.fromDate(new Date(values.installationDate)),
-    };
-    
-    addDoc(collection(firestore, 'customers'), {
-      ...customerData,
-      createdAt: serverTimestamp(),
-    })
-      .then(() => {
-        toast({
-          title: 'Customer Added',
-          description: `Customer "${values.name}" has been successfully registered.`,
-        });
-        onFinished();
-      })
-      .catch((error) => {
-        console.error('Error adding customer:', error);
+    if (isEditMode && customer) {
+      // Update existing customer
+      const customerRef = doc(firestore, 'customers', customer.id);
+      
+      const { pppoePassword, ...restValues } = values;
+      const updateData: any = {
+        ...restValues,
+        installationDate: Timestamp.fromDate(new Date(values.installationDate)),
+        updatedAt: serverTimestamp()
+      };
 
-        const contextualError = new FirestorePermissionError({
-          path: 'customers',
-          operation: 'create',
-          requestResourceData: customerData,
+      if (pppoePassword) {
+        updateData.pppoePassword = pppoePassword;
+      }
+      
+      updateDoc(customerRef, updateData)
+        .then(() => {
+          toast({
+            title: 'Customer Updated',
+            description: `Customer "${values.name}" has been successfully updated.`,
+          });
+          onFinished();
+        })
+        .catch(() => {
+          const contextualError = new FirestorePermissionError({
+            path: customerRef.path,
+            operation: 'update',
+            requestResourceData: updateData,
+          });
+          errorEmitter.emit('permission-error', contextualError);
+          toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'Failed to update customer.',
+          });
         });
 
-        errorEmitter.emit('permission-error', contextualError);
-        
-        toast({
-          variant: 'destructive',
-          title: 'Error',
-          description: 'Failed to add customer. You may not have the required permissions.',
+    } else {
+      // Create new customer
+      const { pppoePassword, ...restValues } = values;
+      const customerData = {
+        ...restValues,
+        pppoePassword,
+        status: 'Active',
+        installationDate: Timestamp.fromDate(new Date(values.installationDate)),
+        createdAt: serverTimestamp(),
+      };
+      
+      addDoc(collection(firestore, 'customers'), customerData)
+        .then(() => {
+          toast({
+            title: 'Customer Added',
+            description: `Customer "${values.name}" has been successfully registered.`,
+          });
+          onFinished();
+        })
+        .catch((error) => {
+          const contextualError = new FirestorePermissionError({
+            path: 'customers',
+            operation: 'create',
+            requestResourceData: customerData,
+          });
+          errorEmitter.emit('permission-error', contextualError);
+          toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'Failed to add customer. You may not have the required permissions.',
+          });
         });
-      });
+    }
   };
 
   return (
@@ -159,7 +228,7 @@ export function CustomerForm({ onFinished }: CustomerFormProps) {
             <FormItem>
               <FormLabel>PPPoE Password</FormLabel>
               <FormControl>
-                <Input type="password" placeholder="••••••••" {...field} />
+                <Input type="password" placeholder={isEditMode ? 'Leave blank to keep current password' : '••••••••'} {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -181,7 +250,7 @@ export function CustomerForm({ onFinished }: CustomerFormProps) {
         <div className="flex justify-end pt-2">
           <Button type="submit" disabled={isSubmitting}>
             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {isSubmitting ? 'Saving...' : 'Save Customer'}
+            {isSubmitting ? 'Saving...' : (isEditMode ? 'Save Changes' : 'Save Customer')}
           </Button>
         </div>
       </form>

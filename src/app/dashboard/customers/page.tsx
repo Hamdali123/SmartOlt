@@ -61,7 +61,8 @@ const getStatusBadge = (status: Customer['status']) => {
 type CustomerAction = 'Suspend' | 'Reactivate' | 'Deactivate';
 
 export default function CustomersPage() {
-  const [isAddDialogOpen, setAddDialogOpen] = useState(false);
+  const [isFormOpen, setFormOpen] = useState(false);
+  const [customerToEdit, setCustomerToEdit] = useState<WithId<Customer> | null>(null);
   const [actionToConfirm, setActionToConfirm] = useState<{ customer: WithId<Customer>, action: CustomerAction } | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);
   
@@ -77,6 +78,16 @@ export default function CustomersPage() {
   const { data: customers, isLoading } = useCollection<Customer>(customersQuery);
 
   const canManage = role === 'Admin' || role === 'Technician';
+  
+  const handleOpenAddForm = () => {
+    setCustomerToEdit(null);
+    setFormOpen(true);
+  };
+  
+  const handleOpenEditForm = (customer: WithId<Customer>) => {
+    setCustomerToEdit(customer);
+    setFormOpen(true);
+  };
 
   const handleUpdateStatus = () => {
     if (!firestore || !actionToConfirm) return;
@@ -126,7 +137,7 @@ export default function CustomersPage() {
               </CardDescription>
             </div>
             {canManage && (
-              <Button size="sm" className="gap-1" onClick={() => setAddDialogOpen(true)}>
+              <Button size="sm" className="gap-1" onClick={handleOpenAddForm}>
                 <PlusCircle className="h-4 w-4" />
                 Add Customer
               </Button>
@@ -180,7 +191,7 @@ export default function CustomersPage() {
                           <DropdownMenuContent align="end">
                             <DropdownMenuLabel>Actions</DropdownMenuLabel>
                             <DropdownMenuItem>View Details</DropdownMenuItem>
-                            <DropdownMenuItem>Edit</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleOpenEditForm(customer)}>Edit</DropdownMenuItem>
                             <DropdownMenuSeparator />
                              {customer.status === 'Active' && (
                               <DropdownMenuItem className="text-yellow-600 focus:text-yellow-700" onClick={() => setActionToConfirm({customer, action: 'Suspend'})}>
@@ -216,15 +227,15 @@ export default function CustomersPage() {
         </CardContent>
       </Card>
       
-      <Dialog open={isAddDialogOpen} onOpenChange={setAddDialogOpen}>
+      <Dialog open={isFormOpen} onOpenChange={setFormOpen}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
-            <DialogTitle>Add New Customer</DialogTitle>
+            <DialogTitle>{customerToEdit ? 'Edit Customer' : 'Add New Customer'}</DialogTitle>
             <DialogDescription>
-              Fill in the details below to register a new customer.
+             {customerToEdit ? 'Update the details for this customer.' : 'Fill in the details below to register a new customer.'}
             </DialogDescription>
           </DialogHeader>
-          <CustomerForm onFinished={() => setAddDialogOpen(false)} />
+          <CustomerForm onFinished={() => setFormOpen(false)} customer={customerToEdit} />
         </DialogContent>
       </Dialog>
 

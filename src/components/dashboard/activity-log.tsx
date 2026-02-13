@@ -1,3 +1,5 @@
+'use client';
+
 import {
   Table,
   TableBody,
@@ -14,40 +16,68 @@ import {
   CardDescription,
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { mockActivityLogs } from '@/lib/placeholder-data';
+import { useFirestore, useCollection, useMemoFirebase, type WithId } from '@/firebase';
+import { collection, query, orderBy, limit } from 'firebase/firestore';
+import type { ActivityLog as ActivityLogType } from '@/lib/definitions';
+import { formatDistanceToNow } from 'date-fns';
+import { Loader2 } from 'lucide-react';
+
 
 export function ActivityLog() {
+  const firestore = useFirestore();
+
+  const logsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    // Query the last 10 logs, ordered by timestamp
+    return query(collection(firestore, 'activityLogs'), orderBy('timestamp', 'desc'), limit(10));
+  }, [firestore]);
+
+  const { data: logs, isLoading } = useCollection<ActivityLogType>(logsQuery);
+
   return (
     <Card>
       <CardHeader>
         <CardTitle>Recent Activity</CardTitle>
-        <CardDescription>An overview of the latest activities in the system.</CardDescription>
+        <CardDescription>The latest activities in the system.</CardDescription>
       </CardHeader>
       <CardContent>
+        {isLoading ? (
+           <div className="flex justify-center items-center p-10">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+           </div>
+        ) : (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>User</TableHead>
               <TableHead>Action</TableHead>
-              <TableHead>Details</TableHead>
-              <TableHead className="text-right">Timestamp</TableHead>
+              <TableHead>Target</TableHead>
+              <TableHead className="text-right">Time</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {mockActivityLogs.map((log) => (
+            {logs && logs.length > 0 ? logs.map((log) => (
               <TableRow key={log.id}>
-                <TableCell>
-                    <div className="font-medium">{log.user}</div>
-                </TableCell>
                 <TableCell>
                   <Badge variant="outline">{log.action}</Badge>
                 </TableCell>
-                <TableCell className="hidden md:table-cell">{log.details}</TableCell>
-                <TableCell className="text-right">{log.timestamp}</TableCell>
+                <TableCell>
+                  <div className="font-medium">{log.entityType}</div>
+                  <div className="text-xs text-muted-foreground truncate" title={log.entityId}>
+                    {log.details || log.entityId}
+                  </div>
+                </TableCell>
+                <TableCell className="text-right text-xs text-muted-foreground">
+                    {log.timestamp ? formatDistanceToNow(log.timestamp.toDate(), { addSuffix: true }) : 'N/A'}
+                </TableCell>
               </TableRow>
-            ))}
+            )) : (
+                <TableRow>
+                    <TableCell colSpan={3} className="text-center h-24">No recent activity found.</TableCell>
+                </TableRow>
+            )}
           </TableBody>
         </Table>
+        )}
       </CardContent>
     </Card>
   );

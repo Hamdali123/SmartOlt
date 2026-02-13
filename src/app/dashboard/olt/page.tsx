@@ -26,11 +26,22 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { MoreHorizontal, PlusCircle, Loader2 } from 'lucide-react';
-import { useFirestore, useCollection, useMemoFirebase, type WithId, useUser } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { useFirestore, useCollection, useMemoFirebase, type WithId, useUser, FirestorePermissionError, errorEmitter } from '@/firebase';
+import { collection, doc, deleteDoc } from 'firebase/firestore';
 import type { Olt } from '@/lib/definitions';
 import { OltForm } from '@/components/olt/olt-form';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { useToast } from '@/hooks/use-toast';
 
 const getStatusBadge = (status: Olt['status']) => {
   switch (status) {
@@ -47,8 +58,12 @@ const getStatusBadge = (status: Olt['status']) => {
 
 export default function OltPage() {
   const [isAddDialogOpen, setAddDialogOpen] = useState(false);
+  const [oltToDelete, setOltToDelete] = useState<WithId<Olt> | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
   const firestore = useFirestore();
   const { role } = useUser();
+  const { toast } = useToast();
 
   const oltsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -58,6 +73,37 @@ export default function OltPage() {
   const { data: olts, isLoading } = useCollection<Olt>(oltsQuery);
 
   const canManage = role === 'Admin' || role === 'Technician';
+
+  const handleDeleteOlt = () => {
+    if (!firestore || !oltToDelete) return;
+
+    setIsDeleting(true);
+    const oltRef = doc(firestore, 'olts', oltToDelete.id);
+
+    deleteDoc(oltRef)
+      .then(() => {
+        toast({
+          title: 'OLT Deleted',
+          description: `OLT "${oltToDelete.name}" has been successfully deleted.`,
+        });
+        setOltToDelete(null);
+      })
+      .catch(() => {
+         const contextualError = new FirestorePermissionError({
+            path: oltRef.path,
+            operation: 'delete',
+          });
+          errorEmitter.emit('permission-error', contextualError);
+        toast({
+          variant: 'destructive',
+          title: 'Delete Failed',
+          description: 'Failed to delete OLT. You may not have permission.',
+        });
+      })
+      .finally(() => {
+        setIsDeleting(false);
+      });
+  };
 
   return (
     <>
@@ -125,7 +171,7 @@ export default function OltPage() {
                           <DropdownMenuContent align="end">
                             <DropdownMenuLabel>Actions</DropdownMenuLabel>
                             <DropdownMenuItem>Edit</DropdownMenuItem>
-                            {role === 'Admin' && <DropdownMenuItem className="text-destructive">Delete</DropdownMenuItem>}
+                            {role === 'Admin' && <DropdownMenuItem className="text-destructive" onClick={() => setOltToDelete(olt)}>Delete</DropdownMenuItem>}
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </TableCell>
@@ -145,6 +191,8 @@ export default function OltPage() {
           </Table>
         </CardContent>
       </Card>
+      
+      {/* Add OLT Dialog */}
       <Dialog open={isAddDialogOpen} onOpenChange={setAddDialogOpen}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
@@ -156,6 +204,25 @@ export default function OltPage() {
           <OltForm onFinished={() => setAddDialogOpen(false)} />
         </DialogContent>
       </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={!!oltToDelete} onOpenChange={() => setOltToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete the OLT "{oltToDelete?.name}" and may affect related ONUs.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteOlt} disabled={isDeleting} className="bg-destructive hover:bg-destructive/90">
+              {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {isDeleting ? 'Deleting...' : 'Yes, Delete'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

@@ -24,13 +24,25 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import { MoreHorizontal, PlusCircle, Scan, Loader2 } from 'lucide-react';
-import { useFirestore, useCollection, useMemoFirebase, type WithId, useUser } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { useFirestore, useCollection, useMemoFirebase, type WithId, useUser, FirestorePermissionError, errorEmitter } from '@/firebase';
+import { collection, doc, deleteDoc } from 'firebase/firestore';
 import type { Onu } from '@/lib/definitions';
 import { OnuForm } from '@/components/onu/onu-form';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { useToast } from '@/hooks/use-toast';
 
 const getStatusBadge = (status: Onu['status']) => {
   switch (status) {
@@ -47,8 +59,12 @@ const getStatusBadge = (status: Onu['status']) => {
 
 export default function OnuPage() {
   const [isAddDialogOpen, setAddDialogOpen] = useState(false);
+  const [onuToDelete, setOnuToDelete] = useState<WithId<Onu> | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  
   const firestore = useFirestore();
   const { role } = useUser();
+  const { toast } = useToast();
 
   const onusQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -58,6 +74,37 @@ export default function OnuPage() {
   const { data: onus, isLoading } = useCollection<Onu>(onusQuery);
 
   const canManage = role === 'Admin' || role === 'Technician';
+
+  const handleDeleteOnu = () => {
+    if (!firestore || !onuToDelete) return;
+
+    setIsDeleting(true);
+    const onuRef = doc(firestore, 'onus', onuToDelete.id);
+
+    deleteDoc(onuRef)
+      .then(() => {
+        toast({
+          title: 'ONU Deleted',
+          description: `ONU "${onuToDelete.serialNumber}" has been successfully deleted.`,
+        });
+        setOnuToDelete(null);
+      })
+      .catch(() => {
+         const contextualError = new FirestorePermissionError({
+            path: onuRef.path,
+            operation: 'delete',
+          });
+          errorEmitter.emit('permission-error', contextualError);
+        toast({
+          variant: 'destructive',
+          title: 'Delete Failed',
+          description: 'Failed to delete ONU. You may not have permission.',
+        });
+      })
+      .finally(() => {
+        setIsDeleting(false);
+      });
+  };
 
   return (
     <>
@@ -134,7 +181,8 @@ export default function OnuPage() {
                             <DropdownMenuLabel>Actions</DropdownMenuLabel>
                             <DropdownMenuItem>Edit</DropdownMenuItem>
                             <DropdownMenuItem>Bind to Customer</DropdownMenuItem>
-                            <DropdownMenuItem>Delete</DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem className="text-destructive" onClick={() => setOnuToDelete(onu)}>Delete</DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </TableCell>
@@ -154,6 +202,8 @@ export default function OnuPage() {
           </Table>
         </CardContent>
       </Card>
+      
+      {/* Add ONU Dialog */}
       <Dialog open={isAddDialogOpen} onOpenChange={setAddDialogOpen}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
@@ -165,6 +215,25 @@ export default function OnuPage() {
           <OnuForm onFinished={() => setAddDialogOpen(false)} />
         </DialogContent>
       </Dialog>
+      
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={!!onuToDelete} onOpenChange={() => setOnuToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete the ONU "{onuToDelete?.serialNumber}".
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteOnu} disabled={isDeleting} className="bg-destructive hover:bg-destructive/90">
+              {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {isDeleting ? 'Deleting...' : 'Yes, Delete'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

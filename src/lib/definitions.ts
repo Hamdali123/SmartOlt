@@ -14,12 +14,13 @@ export type Olt = {
 };
 
 export type Onu = {
-  id: string;
+  id:string;
   serialNumber: string;
   macAddress: string;
   oltId: string;
   customerId?: string; // Can be unassigned
   customerName?: string; // Denormalized for display
+  customerLinkedAuthId?: string; // Denormalized for security rules
   status: 'Online' | 'Offline' | 'Alert';
   provisionedStatus: 'Pending' | 'Provisioned' | 'Failed';
   rxPower?: number;
@@ -47,18 +48,23 @@ export type Invoice = {
   invoiceNumber: string;
   customerId: string;
   customerName?: string; // Denormalized for display
+  customerLinkedAuthId?: string; // Denormalized for security rules
   amount: number;
   dueDate: any;
   status: 'Paid' | 'Unpaid' | 'Overdue';
   paidDate?: any;
 };
 
+// This type now matches the Firestore entity for easier mapping
 export type ActivityLog = {
   id: string;
-  user: string;
+  userId?: string;
+  userName?: string; // Denormalized for display
   action: string;
-  timestamp: string;
-  details: string;
+  entityType: string;
+  entityId: string;
+  timestamp: Timestamp;
+  details?: string;
 };
 
 export type InternetPackage = {
