@@ -1,10 +1,11 @@
 export type Olt = {
   id: string;
   name: string;
-  ip: string;
+  ipAddress: string;
   brand: 'Huawei' | 'ZTE' | 'Fiberhome' | 'Other';
-  status: 'Online' | 'Offline';
-  snmp: string;
+  status: 'Online' | 'Offline' | 'Warning';
+  snmpCommunity: string;
+  location?: string;
 };
 
 export type Onu = {
