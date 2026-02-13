@@ -101,7 +101,7 @@ export function CustomerForm({ onFinished, customer }: CustomerFormProps) {
         pppoePassword: '',
         internetPackageId: '',
         installationDate: new Date().toISOString().split('T')[0],
-        linkedAuthId: user?.uid, // Pre-fill with current user's UID for new customers
+        linkedAuthId: '',
       });
     }
   }, [customer, isEditMode, form, user]);
@@ -166,7 +166,8 @@ export function CustomerForm({ onFinished, customer }: CustomerFormProps) {
       };
       
       addDoc(collection(firestore, 'customers'), customerData)
-        .then(() => {
+        .then((docRef) => {
+          updateDoc(docRef, { id: docRef.id });
           toast({
             title: 'Customer Added',
             description: `Customer "${values.name}" has been successfully registered.`,

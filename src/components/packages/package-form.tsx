@@ -109,10 +109,12 @@ export function PackageForm({ onFinished, pkg }: PackageFormProps) {
 
     } else {
         // Create new Package
-        const packageData = { ...values, createdAt: serverTimestamp() };
+        const packageData = { ...values, createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
         
         addDoc(collection(firestore, 'internetPackages'), packageData)
-        .then(() => {
+        .then((docRef) => {
+            // Also update the document with its own ID
+            updateDoc(docRef, { id: docRef.id });
             toast({
                 title: 'Package Added',
                 description: `Package "${values.name}" has been successfully created.`,

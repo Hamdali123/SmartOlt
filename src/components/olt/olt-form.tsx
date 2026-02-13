@@ -111,10 +111,12 @@ export function OltForm({ onFinished, olt }: OltFormProps) {
 
     } else {
         // Create new OLT
-        const oltData = { ...values, createdAt: serverTimestamp() };
+        const oltData = { ...values, createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
         
         addDoc(collection(firestore, 'olts'), oltData)
-        .then(() => {
+        .then((docRef) => {
+            // Also update the document with its own ID
+            updateDoc(docRef, { id: docRef.id });
             toast({
             title: 'OLT Added',
             description: `OLT "${values.name}" has been successfully registered.`,

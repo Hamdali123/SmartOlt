@@ -112,10 +112,12 @@ export function OnuForm({ onFinished, onu }: OnuFormProps) {
         status: 'Offline',
         provisionedStatus: 'Pending',
         createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
       };
       
       addDoc(collection(firestore, 'onus'), onuData)
-        .then(() => {
+        .then((docRef) => {
+          updateDoc(docRef, { id: docRef.id });
           toast({
             title: 'ONU Added',
             description: `ONU "${values.serialNumber}" has been successfully registered.`,
