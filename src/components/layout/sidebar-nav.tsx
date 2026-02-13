@@ -71,30 +71,22 @@ export function SidebarNav() {
       </SidebarHeader>
       <SidebarMenu>
         {navItems.map((item) => {
-          const isAllowed = role && item.roles.includes(role);
+          // WARNING: This is for demonstration only and bypasses role-based security.
+          const isAllowed = true;
+          const isActive = pathname.startsWith(item.href) && (item.href === '/dashboard' ? pathname === item.href : true);
 
-          const buttonElement = (
-            <SidebarMenuButton
-              isActive={isAllowed && pathname.startsWith(item.href) && (item.href === '/dashboard' ? pathname === item.href : true)}
-              tooltip={!isAllowed ? `${item.label} (Access Restricted)` : item.label}
-              disabled={!isAllowed}
-            >
-              <item.icon className="size-5 shrink-0" />
-              <span>{item.label}</span>
-            </SidebarMenuButton>
-          );
-          
           return (
             <SidebarMenuItem key={item.href}>
-              {isAllowed ? (
-                <Link href={item.href}>
-                  {buttonElement}
-                </Link>
-              ) : (
-                // When not allowed, don't wrap with Link to prevent navigation.
-                // The disabled button will not be clickable and tooltip will explain why.
-                buttonElement
-              )}
+              <Link href={item.href}>
+                <SidebarMenuButton
+                  isActive={isActive}
+                  tooltip={item.label}
+                  disabled={!isAllowed}
+                >
+                  <item.icon className="size-5 shrink-0" />
+                  <span>{item.label}</span>
+                </SidebarMenuButton>
+              </Link>
             </SidebarMenuItem>
           )
         })}
