@@ -4,16 +4,19 @@ import { TowerControl, Wifi, Users, WifiOff, Loader2 } from 'lucide-react';
 import { StatCard } from '@/components/dashboard/stat-card';
 import { MonitoringChart } from '@/components/dashboard/monitoring-chart';
 import { ActivityLog } from '@/components/dashboard/activity-log';
-import { useFirestore, useCollection, useMemoFirebase, type WithId } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, type WithId, useUser } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import type { Olt, Onu, Customer } from '@/lib/definitions';
 
 export default function DashboardPage() {
   const firestore = useFirestore();
+  const { role, isRoleLoading } = useUser();
 
-  const oltsQuery = useMemoFirebase(() => firestore ? collection(firestore, 'olts') : null, [firestore]);
-  const onusQuery = useMemoFirebase(() => firestore ? collection(firestore, 'onus') : null, [firestore]);
-  const customersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'customers') : null, [firestore]);
+  const canViewAllStats = role === 'Admin' || role === 'Technician';
+
+  const oltsQuery = useMemoFirebase(() => (firestore && canViewAllStats) ? collection(firestore, 'olts') : null, [firestore, canViewAllStats]);
+  const onusQuery = useMemoFirebase(() => (firestore && canViewAllStats) ? collection(firestore, 'onus') : null, [firestore, canViewAllStats]);
+  const customersQuery = useMemoFirebase(() => (firestore && canViewAllStats) ? collection(firestore, 'customers') : null, [firestore, canViewAllStats]);
 
   const { data: olts, isLoading: isLoadingOlts } = useCollection<Olt>(oltsQuery);
   const { data: onus, isLoading: isLoadingOnus } = useCollection<Onu>(onusQuery);
@@ -25,10 +28,10 @@ export default function DashboardPage() {
   const activeOnus = onus?.filter(o => o.status === 'Online').length ?? 0;
   const offlineOnus = (onus?.length ?? 0) - activeOnus;
 
-  const isLoadingStats = isLoadingOlts || isLoadingOnus || isLoadingCustomers;
+  const isLoading = isRoleLoading || isLoadingOlts || isLoadingOnus || isLoadingCustomers;
 
   const StatDisplay = ({ value }: { value: string | number }) => (
-    isLoadingStats ? <Loader2 className="h-6 w-6 animate-spin" /> : <>{value}</>
+    isLoading && canViewAllStats ? <Loader2 className="h-6 w-6 animate-spin" /> : <>{value}</>
   );
 
   return (
