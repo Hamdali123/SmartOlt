@@ -38,7 +38,7 @@ export type Customer = {
   status: 'Active' | 'Suspended' | 'Deactivated';
   pppoeUsername: string;
   pppoePassword?: string;
-  installationDate: any; // For Firestore timestamp compatibility
+  installationDate: Timestamp;
   linkedAuthId?: string;
   createdAt: Timestamp;
 };
@@ -50,9 +50,9 @@ export type Invoice = {
   customerName?: string; // Denormalized for display
   customerLinkedAuthId?: string; // Denormalized for security rules
   amount: number;
-  dueDate: any;
+  dueDate: Timestamp;
   status: 'Paid' | 'Unpaid' | 'Overdue';
-  paidDate?: any;
+  paidDate?: Timestamp;
 };
 
 // This type now matches the Firestore entity for easier mapping
