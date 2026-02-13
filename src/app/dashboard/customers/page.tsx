@@ -28,7 +28,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { MoreHorizontal, PlusCircle, Loader2 } from 'lucide-react';
 import { useFirestore, useCollection, useMemoFirebase, type WithId, useUser, FirestorePermissionError, errorEmitter } from '@/firebase';
-import { collection, doc, updateDoc } from 'firebase/firestore';
+import { collection, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import type { Customer } from '@/lib/definitions';
 import { CustomerForm } from '@/components/customers/customer-form';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -63,8 +63,10 @@ type CustomerAction = 'Suspend' | 'Reactivate' | 'Deactivate';
 export default function CustomersPage() {
   const [isFormOpen, setFormOpen] = useState(false);
   const [customerToEdit, setCustomerToEdit] = useState<WithId<Customer> | null>(null);
+  const [customerToDelete, setCustomerToDelete] = useState<WithId<Customer> | null>(null);
   const [actionToConfirm, setActionToConfirm] = useState<{ customer: WithId<Customer>, action: CustomerAction } | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   
   const firestore = useFirestore();
   const { role } = useUser();
@@ -94,7 +96,7 @@ export default function CustomersPage() {
     
     setIsUpdating(true);
     const { customer, action } = actionToConfirm;
-    const newStatus = action === 'Reactivate' ? 'Active' : action; // 'Suspend' or 'Deactivate'
+    const newStatus = action === 'Reactivate' ? 'Active' : action;
     
     const customerRef = doc(firestore, 'customers', customer.id);
     const updateData = { status: newStatus };
@@ -107,7 +109,7 @@ export default function CustomersPage() {
         });
         setActionToConfirm(null);
       })
-      .catch((error) => {
+      .catch(() => {
         const contextualError = new FirestorePermissionError({
             path: customerRef.path,
             operation: 'update',
@@ -124,6 +126,38 @@ export default function CustomersPage() {
         setIsUpdating(false);
       });
   };
+
+  const handleDeleteCustomer = () => {
+    if (!firestore || !customerToDelete) return;
+
+    setIsDeleting(true);
+    const customerRef = doc(firestore, 'customers', customerToDelete.id);
+
+    deleteDoc(customerRef)
+      .then(() => {
+        toast({
+          title: 'Customer Deleted',
+          description: `Customer "${customerToDelete.name}" has been successfully deleted.`,
+        });
+        setCustomerToDelete(null);
+      })
+      .catch(() => {
+         const contextualError = new FirestorePermissionError({
+            path: customerRef.path,
+            operation: 'delete',
+          });
+          errorEmitter.emit('permission-error', contextualError);
+        toast({
+          variant: 'destructive',
+          title: 'Delete Failed',
+          description: 'Failed to delete customer. You may not have permission.',
+        });
+      })
+      .finally(() => {
+        setIsDeleting(false);
+      });
+  };
+
 
   return (
     <>
@@ -204,9 +238,11 @@ export default function CustomersPage() {
                               </DropdownMenuItem>
                             )}
                             {customer.status !== 'Deactivated' && <DropdownMenuSeparator />}
-                            <DropdownMenuItem className="text-destructive focus:text-destructive" disabled={customer.status === 'Deactivated'} onClick={() => setActionToConfirm({customer, action: 'Deactivate'})}>
-                              Deactivate
-                            </DropdownMenuItem>
+                            {role === 'Admin' && (
+                              <DropdownMenuItem className="text-destructive focus:text-destructive" disabled={customer.status === 'Deactivated'} onClick={() => setCustomerToDelete(customer)}>
+                                Delete
+                              </DropdownMenuItem>
+                            )}
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </TableCell>
@@ -253,6 +289,24 @@ export default function CustomersPage() {
             <AlertDialogAction onClick={handleUpdateStatus} disabled={isUpdating}>
               {isUpdating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {isUpdating ? 'Updating...' : `Yes, ${actionToConfirm?.action}`}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={!!customerToDelete} onOpenChange={() => setCustomerToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete the customer "{customerToDelete?.name}" and all associated data.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteCustomer} disabled={isDeleting} className="bg-destructive hover:bg-destructive/90">
+              {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {isDeleting ? 'Deleting...' : 'Yes, Delete'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
