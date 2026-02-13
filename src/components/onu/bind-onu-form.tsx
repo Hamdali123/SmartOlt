@@ -115,7 +115,7 @@ export function BindOnuForm({ onFinished, onu }: BindOnuFormProps) {
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent>
-                  {customers?.map(customer => (
+                  {customers?.filter(c => !c.status || c.status === 'Active').map(customer => (
                     <SelectItem key={customer.id} value={customer.id}>{customer.name} ({customer.pppoeUsername})</SelectItem>
                   ))}
                 </SelectContent>

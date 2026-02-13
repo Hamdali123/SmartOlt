@@ -183,7 +183,7 @@ export default function CustomersPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
-                <TableHead>PPPoE User</TableHead>
+                <TableHead>Package</TableHead>
                 <TableHead>Installation Date</TableHead>
                 <TableHead>Status</TableHead>
                 {canManage && (
@@ -207,8 +207,11 @@ export default function CustomersPage() {
               {!isLoading && customers && customers.length > 0 ? (
                 customers.map((customer: WithId<Customer>) => (
                   <TableRow key={customer.id}>
-                    <TableCell className="font-medium">{customer.name}</TableCell>
-                    <TableCell>{customer.pppoeUsername}</TableCell>
+                    <TableCell className="font-medium">
+                      <div>{customer.name}</div>
+                      <div className="text-xs text-muted-foreground">{customer.pppoeUsername}</div>
+                    </TableCell>
+                    <TableCell>{customer.internetPackageName || 'N/A'}</TableCell>
                     <TableCell>{customer.installationDate?.toDate ? format(customer.installationDate.toDate(), 'PPP') : 'N/A'}</TableCell>
                     <TableCell>
                       {getStatusBadge(customer.status)}
@@ -264,7 +267,7 @@ export default function CustomersPage() {
       </Card>
       
       <Dialog open={isFormOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="sm:max-w-[425px]">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{customerToEdit ? 'Edit Customer' : 'Add New Customer'}</DialogTitle>
             <DialogDescription>

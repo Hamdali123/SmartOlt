@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { useFirestore, useCollection, useMemoFirebase, type WithId } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, type WithId, useUser } from '@/firebase';
 import { addDoc, collection, doc, serverTimestamp, Timestamp, updateDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
@@ -40,7 +40,10 @@ const customerSchema = z.object({
   pppoeUsername: z.string().min(1, 'PPPoE Username is required'),
   pppoePassword: z.string().min(6, 'PPPoE Password must be at least 6 characters').optional().or(z.literal('')),
   internetPackageId: z.string().min(1, 'An internet package is required.'),
-  installationDate: z.string().min(1, 'Installation date is required'),
+  installationDate: z.string().refine((val) => !isNaN(Date.parse(val)), {
+    message: "Installation date is required",
+  }),
+  linkedAuthId: z.string().optional(),
 });
 
 type CustomerFormValues = z.infer<typeof customerSchema>;
@@ -53,6 +56,7 @@ interface CustomerFormProps {
 export function CustomerForm({ onFinished, customer }: CustomerFormProps) {
   const firestore = useFirestore();
   const { toast } = useToast();
+  const { user } = useUser();
   const isEditMode = !!customer;
 
   const packagesQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'internetPackages') : null), [firestore]);
@@ -70,6 +74,7 @@ export function CustomerForm({ onFinished, customer }: CustomerFormProps) {
       pppoePassword: '',
       internetPackageId: '',
       installationDate: new Date().toISOString().split('T')[0],
+      linkedAuthId: '',
     },
   });
 
@@ -83,7 +88,8 @@ export function CustomerForm({ onFinished, customer }: CustomerFormProps) {
         pppoeUsername: customer.pppoeUsername,
         pppoePassword: '', // Don't pre-fill password for security
         internetPackageId: customer.internetPackageId,
-        installationDate: customer.installationDate?.toDate ? format(customer.installationDate.toDate(), 'yyyy-MM-dd') : '',
+        installationDate: customer.installationDate?.toDate ? format(customer.installationDate.toDate(), 'yyyy-MM-dd') : new Date().toISOString().split('T')[0],
+        linkedAuthId: customer.linkedAuthId || '',
       });
     } else {
       form.reset({
@@ -95,9 +101,10 @@ export function CustomerForm({ onFinished, customer }: CustomerFormProps) {
         pppoePassword: '',
         internetPackageId: '',
         installationDate: new Date().toISOString().split('T')[0],
+        linkedAuthId: user?.uid, // Pre-fill with current user's UID for new customers
       });
     }
-  }, [customer, isEditMode, form]);
+  }, [customer, isEditMode, form, user]);
 
 
   const { isSubmitting } = form.formState;
@@ -152,9 +159,10 @@ export function CustomerForm({ onFinished, customer }: CustomerFormProps) {
         ...restValues,
         pppoePassword,
         internetPackageName: selectedPackage?.name, // Denormalize name
-        status: 'Active',
+        status: 'Active' as const,
         installationDate: Timestamp.fromDate(new Date(values.installationDate)),
         createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
       };
       
       addDoc(collection(firestore, 'customers'), customerData)
@@ -279,6 +287,19 @@ export function CustomerForm({ onFinished, customer }: CustomerFormProps) {
               <FormLabel>Installation Date</FormLabel>
               <FormControl>
                 <Input type="date" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="linkedAuthId"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Linked Auth ID (Optional)</FormLabel>
+              <FormControl>
+                <Input placeholder="Firebase Auth UID for customer login" {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
