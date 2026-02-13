@@ -1,6 +1,7 @@
 'use server';
 
 import { predictNetworkOutage, type PredictNetworkOutageOutput, type PredictNetworkOutageInput } from '@/ai/flows/predict-network-outage';
+import { detectPendingOnus, type DetectedOnu } from '@/ai/flows/detect-pending-onus';
 import { z } from 'zod';
 
 const PredictInputSchema = z.object({
@@ -14,6 +15,11 @@ export type PredictionState = {
   errorMessage?: string;
   data?: PredictNetworkOutageOutput;
 };
+
+export type AutoDetectState = {
+    errorMessage?: string;
+    data?: DetectedOnu[];
+}
 
 export async function getOutagePrediction(prevState: PredictionState, formData: FormData): Promise<PredictionState> {
   const validatedFields = PredictInputSchema.safeParse({
@@ -37,4 +43,16 @@ export async function getOutagePrediction(prevState: PredictionState, formData: 
       errorMessage: 'Prediction failed. There might be an issue with the backend service. Please try again later.',
     };
   }
+}
+
+export async function detectPendingOnusAction(): Promise<AutoDetectState> {
+    try {
+        const result = await detectPendingOnus();
+        return { data: result };
+    } catch(e) {
+        console.error("Auto-detect flow failed:", e);
+        return {
+            errorMessage: 'Auto-detection failed. Could not connect to the backend service.',
+        }
+    }
 }

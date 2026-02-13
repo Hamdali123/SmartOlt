@@ -44,6 +44,9 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
+import { detectPendingOnusAction } from '@/app/actions';
+import type { DetectedOnu } from '@/ai/flows/detect-pending-onus';
+import { AutoDetectResults } from '@/components/onu/auto-detect-results';
 
 const getStatusBadge = (status: Onu['status']) => {
   switch (status) {
@@ -66,6 +69,11 @@ export default function OnuPage() {
   const [onuToBind, setOnuToBind] = useState<WithId<Onu> | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   
+  // New state for auto-detection
+  const [isDetecting, setIsDetecting] = useState(false);
+  const [detectedOnus, setDetectedOnus] = useState<DetectedOnu[]>([]);
+  const [isDetectDialogOpen, setIsDetectDialogOpen] = useState(false);
+  
   const firestore = useFirestore();
   const { role } = useUser();
   const { toast } = useToast();
@@ -78,6 +86,28 @@ export default function OnuPage() {
   }, [firestore, canManage]);
 
   const { data: onus, isLoading } = useCollection<Onu>(onusQuery);
+
+  const handleAutoDetect = async () => {
+    setIsDetecting(true);
+    const result = await detectPendingOnusAction();
+    setIsDetecting(false);
+
+    if (result.errorMessage) {
+      toast({
+        variant: 'destructive',
+        title: 'Auto-Detect Failed',
+        description: result.errorMessage,
+      });
+    } else if (result.data) {
+      setDetectedOnus(result.data);
+      setIsDetectDialogOpen(true);
+    }
+  };
+
+  const handleOnuProvisioned = (onuId: string) => {
+    setDetectedOnus(currentOnus => currentOnus.filter(onu => onu.id !== onuId));
+  };
+
 
   const handleOpenAddForm = () => {
     setOnuToEdit(null);
@@ -138,9 +168,9 @@ export default function OnuPage() {
             </div>
             {canManage && (
               <div className="flex gap-2">
-                <Button size="sm" variant="outline" className="gap-1">
-                  <Scan className="h-4 w-4" />
-                  Auto Detect
+                <Button size="sm" variant="outline" className="gap-1" onClick={handleAutoDetect} disabled={isDetecting}>
+                  {isDetecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Scan className="h-4 w-4" />}
+                  {isDetecting ? 'Scanning...' : 'Auto Detect'}
                 </Button>
                 <Button size="sm" className="gap-1" onClick={handleOpenAddForm}>
                   <PlusCircle className="h-4 w-4" />
@@ -271,6 +301,19 @@ export default function OnuPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* New Auto-Detect Dialog */}
+      <Dialog open={isDetectDialogOpen} onOpenChange={setIsDetectDialogOpen}>
+        <DialogContent className="sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Detected Unprovisioned ONUs</DialogTitle>
+            <DialogDescription>
+              The following ONUs were detected as pending. You can provision them here.
+            </DialogDescription>
+          </DialogHeader>
+          <AutoDetectResults detectedOnus={detectedOnus} onProvisioned={handleOnuProvisioned} />
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
