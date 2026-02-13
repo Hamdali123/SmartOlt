@@ -31,6 +31,7 @@ import { useFirestore, useCollection, useMemoFirebase, type WithId, useUser, Fir
 import { collection, doc, deleteDoc } from 'firebase/firestore';
 import type { Onu } from '@/lib/definitions';
 import { OnuForm } from '@/components/onu/onu-form';
+import { BindOnuForm } from '@/components/onu/bind-onu-form';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import {
   AlertDialog,
@@ -59,8 +60,10 @@ const getStatusBadge = (status: Onu['status']) => {
 
 export default function OnuPage() {
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isBindFormOpen, setIsBindFormOpen] = useState(false);
   const [onuToEdit, setOnuToEdit] = useState<WithId<Onu> | null>(null);
   const [onuToDelete, setOnuToDelete] = useState<WithId<Onu> | null>(null);
+  const [onuToBind, setOnuToBind] = useState<WithId<Onu> | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   
   const firestore = useFirestore();
@@ -84,6 +87,11 @@ export default function OnuPage() {
   const handleOpenEditForm = (onu: WithId<Onu>) => {
     setOnuToEdit(onu);
     setIsFormOpen(true);
+  };
+
+  const handleOpenBindForm = (onu: WithId<Onu>) => {
+    setOnuToBind(onu);
+    setIsBindFormOpen(true);
   };
 
   const handleDeleteOnu = () => {
@@ -191,7 +199,9 @@ export default function OnuPage() {
                           <DropdownMenuContent align="end">
                             <DropdownMenuLabel>Actions</DropdownMenuLabel>
                             <DropdownMenuItem onClick={() => handleOpenEditForm(onu)}>Edit</DropdownMenuItem>
-                            <DropdownMenuItem>Bind to Customer</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleOpenBindForm(onu)} disabled={!!onu.customerId}>
+                              Bind to Customer
+                            </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem className="text-destructive" onClick={() => setOnuToDelete(onu)}>Delete</DropdownMenuItem>
                           </DropdownMenuContent>
@@ -224,6 +234,19 @@ export default function OnuPage() {
             </DialogDescription>
           </DialogHeader>
           <OnuForm onFinished={() => setIsFormOpen(false)} onu={onuToEdit} />
+        </DialogContent>
+      </Dialog>
+      
+      {/* Bind ONU Dialog */}
+      <Dialog open={isBindFormOpen} onOpenChange={setIsBindFormOpen}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Bind ONU to Customer</DialogTitle>
+            <DialogDescription>
+              Select a customer to assign to ONU "{onuToBind?.serialNumber}".
+            </DialogDescription>
+          </DialogHeader>
+          {onuToBind && <BindOnuForm onFinished={() => setIsBindFormOpen(false)} onu={onuToBind} />}
         </DialogContent>
       </Dialog>
       
