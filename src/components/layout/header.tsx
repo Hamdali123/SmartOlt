@@ -27,16 +27,21 @@ import {
 import { Input } from '@/components/ui/input';
 import Image from 'next/image';
 import { SidebarTrigger } from '../ui/sidebar';
-import { useUser } from '@/firebase';
+import { useUser, useAuth } from '@/firebase';
 import { Badge } from '../ui/badge';
+import { signOut } from 'firebase/auth';
 
 export function Header() {
   const pathname = usePathname();
   const { user, role } = useUser();
+  const auth = useAuth();
   const pathParts = pathname.split('/').filter(Boolean);
   const isDashboardSubpage = pathParts.length > 1 && pathParts[0] === 'dashboard';
   const pageTitle = isDashboardSubpage ? pathParts[pathParts.length - 1].charAt(0).toUpperCase() + pathParts[pathParts.length - 1].slice(1) : 'Dashboard';
 
+  const handleLogout = () => {
+    signOut(auth);
+  };
 
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-background/80 px-4 backdrop-blur-sm sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6">
@@ -97,7 +102,7 @@ export function Header() {
           <DropdownMenuItem>Settings</DropdownMenuItem>
           <DropdownMenuItem>Support</DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem>Logout</DropdownMenuItem>
+          <DropdownMenuItem onClick={handleLogout}>Logout</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </header>
