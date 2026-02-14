@@ -36,6 +36,8 @@ Follow these steps to get your development environment set up after cloning the 
 
 The Firebase configuration for this project is already included in `src/firebase/config.ts`. It will connect to the Firebase project associated with this codebase.
 
+**Important:** The database used is **Firebase Firestore**. This is a cloud database and is separate from where the application code is hosted. Whether you run the app locally or deploy it, it will always connect to the same central Firestore database defined in the configuration.
+
 ### 2. AI Features (Genkit)
 
 The application uses Google's Generative AI for features like "Predictive Monitoring". To enable these features, you need to provide a Google AI API key.
@@ -51,7 +53,7 @@ The application uses Google's Generative AI for features like "Predictive Monito
 
 ## Creating Admin & Boss Users
 
-To get full Admin or Boss access to the application, you must manually create a user and assign them a role in the Firebase console.
+To get full Admin or Boss access to the application, you must manually create a user and assign them a role in the Firebase console. This is a secure, one-time setup for each privileged user.
 
 1.  **Create a User Account:**
     *   Go to your [Firebase Console](https://console.firebase.google.com/).
@@ -85,7 +87,7 @@ This will start the Next.js development server, typically on `http://localhost:9
 
 ## Deployment (Remote Access)
 
-This application is configured for easy deployment using **Firebase App Hosting**. This is the recommended way to make your application accessible from anywhere.
+This application is configured for easy deployment using **Firebase App Hosting**. This is the recommended way to make your application accessible from anywhere using a public URL, and it's more secure and robust than exposing a local server via an IP public.
 
 1.  **Login to Firebase CLI:**
     Run this command in your terminal and follow the prompts to log in to your Google account.
