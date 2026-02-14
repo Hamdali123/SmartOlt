@@ -40,11 +40,12 @@ const onuSchema = z.object({
 type OnuFormValues = z.infer<typeof onuSchema>;
 
 interface OnuFormProps {
-  onFinished: () => void;
+  onFinished: (serialNumber?: string) => void;
   onu?: WithId<Onu> | null;
+  prefillData?: Partial<Onu> | null;
 }
 
-export function OnuForm({ onFinished, onu }: OnuFormProps) {
+export function OnuForm({ onFinished, onu, prefillData }: OnuFormProps) {
   const firestore = useFirestore();
   const { toast } = useToast();
   const isEditMode = !!onu;
@@ -68,14 +69,21 @@ export function OnuForm({ onFinished, onu }: OnuFormProps) {
         macAddress: onu.macAddress,
         oltId: onu.oltId,
       });
-    } else {
+    } else if (prefillData) {
+      form.reset({
+        serialNumber: prefillData.serialNumber || '',
+        macAddress: prefillData.macAddress || '',
+        oltId: prefillData.oltId || '',
+      });
+    }
+     else {
       form.reset({
         serialNumber: '',
         macAddress: '',
         oltId: '',
       });
     }
-  }, [onu, isEditMode, form]);
+  }, [onu, isEditMode, prefillData, form]);
 
 
   const { isSubmitting } = form.formState;
@@ -90,7 +98,7 @@ export function OnuForm({ onFinished, onu }: OnuFormProps) {
                     You must register an OLT before you can add an ONU.
                 </AlertDescription>
             </Alert>
-            <Button asChild variant="outline" onClick={onFinished}>
+            <Button asChild variant="outline" onClick={() => onFinished()}>
                 <Link href="/dashboard/olt">Go to OLT Management</Link>
             </Button>
         </div>
@@ -141,7 +149,7 @@ export function OnuForm({ onFinished, onu }: OnuFormProps) {
             title: 'ONU Added',
             description: `ONU "${values.serialNumber}" has been successfully registered.`,
           });
-          onFinished();
+          onFinished(values.serialNumber);
         })
         .catch((error) => {
           const contextualError = new FirestorePermissionError({
@@ -196,7 +204,7 @@ export function OnuForm({ onFinished, onu }: OnuFormProps) {
           render={({ field }) => (
             <FormItem>
               <FormLabel>Connected OLT</FormLabel>
-              <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isLoadingOlts}>
+              <Select onValueChange={field.onChange} value={field.value} disabled={isLoadingOlts}>
                 <FormControl>
                   <SelectTrigger>
                     <SelectValue placeholder={isLoadingOlts ? "Loading OLTs..." : "Select an OLT"} />

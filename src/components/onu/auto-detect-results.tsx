@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import {
   Table,
   TableBody,
@@ -10,57 +10,15 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Loader2 } from 'lucide-react';
-import { useFirestore, FirestorePermissionError, errorEmitter } from '@/firebase';
-import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import type { DetectedOnu } from '@/ai/flows/detect-pending-onus';
-import { useToast } from '@/hooks/use-toast';
 import { Badge } from '../ui/badge';
 
 interface AutoDetectResultsProps {
   detectedOnus: DetectedOnu[];
-  onProvisioned: (onuId: string) => void;
+  onProvision: (onu: DetectedOnu) => void;
 }
 
-export function AutoDetectResults({ detectedOnus, onProvisioned }: AutoDetectResultsProps) {
-  const [provisioningId, setProvisioningId] = useState<string | null>(null);
-  const firestore = useFirestore();
-  const { toast } = useToast();
-
-  const handleProvision = async (onu: DetectedOnu) => {
-    if (!firestore) return;
-    setProvisioningId(onu.id);
-
-    const onuRef = doc(firestore, 'onus', onu.id);
-    const updateData = {
-      provisionedStatus: 'Provisioned',
-      updatedAt: serverTimestamp(),
-    };
-    
-    try {
-      await updateDoc(onuRef, updateData);
-      toast({
-        title: 'ONU Provisioned',
-        description: `ONU ${onu.serialNumber} has been successfully provisioned.`,
-      });
-      onProvisioned(onu.id); // Notify parent to update its state
-    } catch (error) {
-      const contextualError = new FirestorePermissionError({
-        path: onuRef.path,
-        operation: 'update',
-        requestResourceData: updateData,
-      });
-      errorEmitter.emit('permission-error', contextualError);
-      toast({
-        variant: 'destructive',
-        title: 'Provisioning Failed',
-        description: 'You do not have permission to provision this ONU.',
-      });
-    } finally {
-      setProvisioningId(null);
-    }
-  };
-
+export function AutoDetectResults({ detectedOnus, onProvision }: AutoDetectResultsProps) {
   if (detectedOnus.length === 0) {
     return <p className="text-center text-muted-foreground p-8">No unprovisioned ONUs found.</p>;
   }
@@ -86,10 +44,8 @@ export function AutoDetectResults({ detectedOnus, onProvisioned }: AutoDetectRes
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => handleProvision(onu)}
-                    disabled={provisioningId === onu.id}
+                    onClick={() => onProvision(onu)}
                   >
-                    {provisioningId === onu.id && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Provision
                   </Button>
                 </TableCell>

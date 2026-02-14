@@ -73,6 +73,7 @@ export default function OnuPage() {
   const [isDetecting, setIsDetecting] = useState(false);
   const [detectedOnus, setDetectedOnus] = useState<DetectedOnu[]>([]);
   const [isDetectDialogOpen, setIsDetectDialogOpen] = useState(false);
+  const [prefillOnuData, setPrefillOnuData] = useState<Partial<Onu> | null>(null);
   
   const firestore = useFirestore();
   const { role } = useUser();
@@ -104,18 +105,36 @@ export default function OnuPage() {
     }
   };
 
-  const handleOnuProvisioned = (onuId: string) => {
-    setDetectedOnus(currentOnus => currentOnus.filter(onu => onu.id !== onuId));
+  const handleStartProvisioning = (detected: DetectedOnu) => {
+    setOnuToEdit(null); // Ensure we are in "add" mode
+    setPrefillOnuData({
+      serialNumber: detected.serialNumber,
+      macAddress: detected.macAddress,
+      oltId: detected.oltId,
+    });
+    setIsDetectDialogOpen(false);
+    setIsFormOpen(true);
   };
+  
+  const handleFormFinished = (provisionedSerialNumber?: string) => {
+      setIsFormOpen(false);
+      setPrefillOnuData(null); // Clear prefill data
+      if (provisionedSerialNumber) {
+          // Remove the newly provisioned ONU from the detected list
+          setDetectedOnus(current => current.filter(d => d.serialNumber !== provisionedSerialNumber));
+      }
+  }
 
 
   const handleOpenAddForm = () => {
     setOnuToEdit(null);
+    setPrefillOnuData(null);
     setIsFormOpen(true);
   };
   
   const handleOpenEditForm = (onu: WithId<Onu>) => {
     setOnuToEdit(onu);
+    setPrefillOnuData(null);
     setIsFormOpen(true);
   };
 
@@ -258,15 +277,22 @@ export default function OnuPage() {
       </Card>
       
       {/* Add/Edit ONU Dialog */}
-      <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+      <Dialog open={isFormOpen} onOpenChange={(open) => {
+          setIsFormOpen(open);
+          if (!open) {
+              setPrefillOnuData(null);
+          }
+      }}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
             <DialogTitle>{onuToEdit ? 'Edit ONU' : 'Add New ONU'}</DialogTitle>
             <DialogDescription>
-              {onuToEdit ? 'Update the details for this ONU.' : 'Fill in the details below to register a new ONU.'}
+              {prefillOnuData 
+                ? 'Confirm details for the detected ONU.' 
+                : (onuToEdit ? 'Update the details for this ONU.' : 'Fill in the details below to register a new ONU.')}
             </DialogDescription>
           </DialogHeader>
-          <OnuForm onFinished={() => setIsFormOpen(false)} onu={onuToEdit} />
+          <OnuForm onFinished={handleFormFinished} onu={onuToEdit} prefillData={prefillOnuData} />
         </DialogContent>
       </Dialog>
       
@@ -311,7 +337,7 @@ export default function OnuPage() {
               The following ONUs were detected as pending. You can provision them here.
             </DialogDescription>
           </DialogHeader>
-          <AutoDetectResults detectedOnus={detectedOnus} onProvisioned={handleOnuProvisioned} />
+          <AutoDetectResults detectedOnus={detectedOnus} onProvision={handleStartProvisioning} />
         </DialogContent>
       </Dialog>
     </>
