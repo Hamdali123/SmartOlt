@@ -62,4 +62,4 @@ This will start the Next.js development server, typically on `http://localhost:9
 The logic for connecting to your physical OLT devices is located in:
 `src/ai/flows/detect-pending-onus.ts`
 
-Look for the section marked `== HARDWARE CONNECTION POINT ==`. This is where you will need to add your vendor-specific code (e.g., using an SNMP library like `net-snmp`) to communicate with your OLTs. The IP address and credentials for each OLT are pulled from the data you enter in the "OLT Management" page of the application.
+This file contains the code to communicate with your OLTs using the SNMP protocol to auto-detect new ONUs. The IP address and SNMP community string for each OLT are pulled from the data you enter in the "OLT Management" page of the application. The system is designed to use different SNMP OIDs based on the "Brand" you select for each OLT, with support for major brands like Huawei, ZTE, and Fiberhome.
