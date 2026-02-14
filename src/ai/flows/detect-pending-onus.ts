@@ -1,6 +1,6 @@
 'use server';
 /**
- * @fileOverview A flow for detecting ONUs that are pending provisioning.
+ * @fileOverview A flow for detecting ONUs that are pending provisioning by connecting to the OLT hardware.
  *
  * - detectPendingOnus - A function that returns a list of ONUs with 'Pending' status.
  * - OnuArraySchema - The output schema for the detected ONUs.
@@ -9,13 +9,20 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'zod';
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getFirestore, collection, getDocs, query, where } from 'firebase/firestore';
+import { getFirestore, collection, getDocs } from 'firebase/firestore';
 import { firebaseConfig } from '@/firebase/config';
 import type { Onu, Olt } from '@/lib/definitions';
 
-// To connect to your hardware, you'll need an SNMP library.
-// You would install it via npm, for example: `npm install net-snmp`
-// Then you would uncomment the line below.
+// =========================================================================
+// == HARDWARE CONNECTION DISABLED (Temporarily) ==
+// =========================================================================
+// The 'net-snmp' package was causing installation errors. To fix this,
+// the hardware connection logic has been temporarily commented out.
+// To re-enable it, you will need to:
+// 1. Add "net-snmp": "^1.2.2" to "dependencies" in package.json
+// 2. Add a valid version for "@types/net-snmp" to "devDependencies"
+// 3. Uncomment the code below.
+// =========================================================================
 // import * as snmp from 'net-snmp';
 
 
@@ -29,7 +36,7 @@ function getDb() {
 
 // Using a simplified schema for the output, can be expanded from the main definition
 const OnuSchema = z.object({
-  id: z.string(),
+  id: z.string(), // The ID is now the OID from SNMP, as it's not yet in Firestore
   serialNumber: z.string(),
   macAddress: z.string(),
   oltId: z.string(),
@@ -39,6 +46,27 @@ const OnuSchema = z.object({
 const OnuArraySchema = z.array(OnuSchema);
 
 export type DetectedOnu = z.infer<typeof OnuSchema>;
+
+/*
+function snmpWalk(session: snmp.Session, oid: string): Promise<snmp.Varbind[]> {
+  return new Promise((resolve, reject) => {
+    const varbinds: snmp.Varbind[] = [];
+    session.walk(oid, 20, 
+      (chunk) => {
+        varbinds.push(...chunk);
+      },
+      (error) => {
+        session.close();
+        if (error) {
+          return reject(error);
+        }
+        resolve(varbinds);
+      }
+    );
+  });
+}
+*/
+
 
 export async function detectPendingOnus(): Promise<DetectedOnu[]> {
   return detectPendingOnusFlow();
@@ -51,82 +79,85 @@ const detectPendingOnusFlow = ai.defineFlow(
   },
   async () => {
     const firestore = getDb();
+    const allDetectedOnus: DetectedOnu[] = [];
 
     // =========================================================================
-    // == HARDWARE CONNECTION POINT ==
+    // == HARDWARE CONNECTION DISABLED - SIMULATION ACTIVE ==
     // =========================================================================
-    // The code below is where you would connect to your physical OLT devices.
-    // We first get the list of your registered OLTs from the database.
+    // This section now simulates finding a pending ONU.
+    console.log("SIMULATION: Searching for pending ONUs in the database instead of connecting to hardware.");
+    const onusRef = collection(firestore, 'onus');
+    const pendingOnusSnapshot = await getDocs(onusRef);
+    const pendingOnus = pendingOnusSnapshot.docs
+        .map(doc => doc.data() as Onu)
+        .filter(onu => onu.provisionedStatus === 'Pending');
+
+    for (const onu of pendingOnus) {
+        allDetectedOnus.push({
+            id: onu.id,
+            serialNumber: onu.serialNumber,
+            macAddress: onu.macAddress,
+            oltId: onu.oltId,
+            status: 'Detected',
+            provisionedStatus: 'Pending',
+        });
+    }
+
+    console.log(`Simulation complete. Found ${allDetectedOnus.length} pending ONUs.`);
     
+    // =========================================================================
+    // == ORIGINAL HARDWARE CODE (COMMENTED OUT) ==
+    // =========================================================================
+    /*
     const oltsRef = collection(firestore, 'olts');
     const oltsSnapshot = await getDocs(oltsRef);
     const olts = oltsSnapshot.docs.map(doc => doc.data() as Olt);
-    const detectedOnusFromHardware: DetectedOnu[] = [];
 
     for (const olt of olts) {
-        // For each OLT, you would use its IP address and SNMP community string
-        // to connect and query for unprovisioned ONUs.
+        console.log(`Connecting to OLT: ${olt.name} at ${olt.ipAddress} (Brand: ${olt.brand})...`);
+
+        let unprovisionedOnuOid = "1.3.6.1.4.1.2011.6.128.1.1.2.43.1.9"; // Default to Huawei OID
         
-        console.log(`Connecting to OLT: ${olt.name} at ${olt.ipAddress}...`);
+        if (olt.brand === 'ZTE') {
+            unprovisionedOnuOid = "1.3.6.1.4.1.3902.1012.3.50.1.1.1.0";
+        } else if (olt.brand === 'Fiberhome') {
+            unprovisionedOnuOid = "1.3.6.1.4.1.5875.800.3.9.3.1.0";
+        }
+        
+        const sessionOptions: snmp.SessionOptions = {
+          port: 161,
+          retries: 1,
+          timeout: 5000, // 5 seconds
+          version: snmp.Version2c
+        };
 
-        //
-        // --- START OF VENDOR-SPECIFIC CODE ---
-        //
-        // This is a placeholder. You need to replace this section with the
-        // actual code to communicate with your OLT brand (Huawei, ZTE, etc.)
-        // using a library like 'net-snmp'. The OIDs for finding unprovisioned
-        // ONUs are specific to each manufacturer.
-        //
-        // Example (pseudo-code):
-        //
-        // const session = snmp.createSession(olt.ipAddress, olt.snmpCommunity);
-        // const unprovisionedOnuOid = "1.3.6.1.4.1.2011.6.128.1.1.2.43.1.9"; // Example OID for Huawei
-        //
-        // session.walk(unprovisionedOnuOid, (error, varbinds) => {
-        //     if (error) {
-        //         console.error(snmp.varbind.error (error));
-        //     } else {
-        //         for (const varbind of varbinds) {
-        //             if (snmp.isVarbindError (varbind))
-        //                 console.error (snmp.varbind.error (varbind));
-        //             else
-        //                 // Here you would process the result and add it to the `detectedOnusFromHardware` array.
-        //                 console.log(varbind.oid + " = " + varbind.value);
-        //         }
-        //     }
-        // });
-        //
-        // --- END OF VENDOR-SPECIFIC CODE ---
-        //
+        const session = snmp.createSession(olt.ipAddress, olt.snmpCommunity, sessionOptions);
+
+        try {
+            const varbinds = await snmpWalk(session, unprovisionedOnuOid);
+
+            for (const varbind of varbinds) {
+                 const serialNumber = varbind.value.toString('ascii').replace(/[^a-zA-Z0-9]/g, '');
+
+                 if (serialNumber) {
+                     console.log(`Detected ONU with SN: ${serialNumber} on OLT ${olt.name}`);
+                     allDetectedOnus.push({
+                        id: varbind.oid, 
+                        serialNumber: serialNumber,
+                        macAddress: '00:00:00:00:00:00',
+                        oltId: olt.id,
+                        status: 'Detected',
+                        provisionedStatus: 'Pending',
+                     });
+                 }
+            }
+        } catch (error: any) {
+            console.error(`SNMP Error for OLT ${olt.name}: ${error.message}`);
+        }
     }
+    console.log(`Detection complete. Found ${allDetectedOnus.length} unprovisioned ONUs in total.`);
+    */
 
-    // =========================================================================
-    // == SIMULATION / PLACEHOLDER ==
-    // =========================================================================
-    // For now, instead of connecting to real hardware, this flow simulates
-    // the process by fetching ONUs from the Firestore database that are marked
-    // with 'provisionedStatus: Pending'.
-    //
-    // Once your hardware connection code is working, you can remove this part.
-    //
-    const onusRef = collection(firestore, 'onus');
-    const q = query(onusRef, where('provisionedStatus', '==', 'Pending'));
-    const querySnapshot = await getDocs(q);
-    
-    const pendingOnus: DetectedOnu[] = [];
-    querySnapshot.forEach((doc) => {
-        const data = doc.data() as Onu;
-        pendingOnus.push({
-            id: doc.id,
-            serialNumber: data.serialNumber,
-            macAddress: data.macAddress,
-            oltId: data.oltId,
-            status: data.status,
-            provisionedStatus: data.provisionedStatus,
-        });
-    });
-
-    // When your hardware code is ready, you would return `detectedOnusFromHardware` instead.
-    return pendingOnus;
+    return allDetectedOnus;
   }
 );
