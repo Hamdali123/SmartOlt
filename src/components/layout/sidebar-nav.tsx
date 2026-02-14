@@ -71,8 +71,12 @@ export function SidebarNav() {
       </SidebarHeader>
       <SidebarMenu>
         {navItems.map((item) => {
-          // WARNING: This is for demonstration only and bypasses role-based security.
-          const isAllowed = true;
+          const isAllowed = role && item.roles.includes(role);
+
+          if (!isAllowed) {
+            return null; // Don't render the menu item if the user doesn't have the required role
+          }
+          
           const isActive = pathname.startsWith(item.href) && (item.href === '/dashboard' ? pathname === item.href : true);
 
           return (
@@ -81,7 +85,6 @@ export function SidebarNav() {
                 <SidebarMenuButton
                   isActive={isActive}
                   tooltip={item.label}
-                  disabled={!isAllowed}
                 >
                   <item.icon className="size-5 shrink-0" />
                   <span>{item.label}</span>
@@ -94,5 +97,3 @@ export function SidebarNav() {
     </Sidebar>
   );
 }
-
-    
