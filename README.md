@@ -55,7 +55,7 @@ Once you have completed the installation and configuration, you can run the appl
 npm run dev
 ```
 
-This will start the Next.js development server, typically on `http://localhost:9002`. You can now open this URL in your web browser to use the application.
+This will start the Next.js development server, typically on `http://localhost:9003`. You can now open this URL in your web browser to use the application.
 
 ## Connecting to Your Hardware (OLT)
 
