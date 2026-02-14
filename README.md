@@ -8,7 +8,11 @@ This project is built with Next.js, Firebase (Firestore & Auth), and Genkit for 
 
 Before you begin, ensure you have the following installed:
 *   [Node.js](https://nodejs.org/) (version 20 or later recommended)
-*   [npm](https://www.npmjs.com/) or [yarn](https://yarnpkg.com/)
+*   [npm](https://www.npmjs.com/)
+*   [Firebase CLI](https://firebase.google.com/docs/cli#install_the_cli):
+    ```bash
+    npm install -g firebase-tools
+    ```
 
 ## Installation
 
@@ -28,11 +32,9 @@ Follow these steps to get your development environment set up after cloning the 
 
 ## Configuration
 
-### 1. Firebase Setup
+### 1. Firebase Project
 
-The Firebase configuration for this project is already included in `src/firebase/config.ts`. When you clone this repository, it will connect to the same Firebase project used during development.
-
-**Important:** The security of your data is handled by Firestore Security Rules (`firestore.rules`), which control data access based on user roles (Admin, Technician, Customer). To get full Admin access, you must add your user ID to the `roles_admin` collection in your Firestore database.
+The Firebase configuration for this project is already included in `src/firebase/config.ts`. It will connect to the Firebase project associated with this codebase.
 
 ### 2. AI Features (Genkit)
 
@@ -47,19 +49,59 @@ The application uses Google's Generative AI for features like "Predictive Monito
 
     You can get a free API key from [Google AI Studio](https://aistudio.google.com/app/apikey).
 
-## Running the Application
+## Creating Admin & Boss Users
 
-Once you have completed the installation and configuration, you can run the application with a single command:
+To get full Admin or Boss access to the application, you must manually create a user and assign them a role in the Firebase console.
+
+1.  **Create a User Account:**
+    *   Go to your [Firebase Console](https://console.firebase.google.com/).
+    *   Select your project.
+    *   Navigate to **Build > Authentication**.
+    *   Click on the **"Add user"** button and create an account with an email and password.
+    *   Once created, copy the **User UID** for that account (it looks like a long random string of characters).
+
+2.  **Assign the Role in Firestore:**
+    *   In the Firebase Console, navigate to **Build > Firestore Database**.
+    *   To create an **Admin**:
+        *   Click **"+ Start collection"**.
+        *   Enter `roles_admin` as the Collection ID.
+        *   Click **"Next"**.
+        *   Paste the **User UID** you copied earlier into the **"Document ID"** field.
+        *   You can leave the fields inside the document empty. Click **"Save"**.
+    *   To create a **Boss**:
+        *   Follow the same steps, but use `roles_boss` as the Collection ID.
+
+Now, when you log in to the application using the email and password for that user, you will have Admin or Boss privileges.
+
+## Running the Application Locally
+
+Once you have completed the installation and configuration, you can run the application in development mode:
 
 ```bash
 npm run dev
 ```
 
-This will start the Next.js development server, typically on `http://localhost:9003`. You can now open this URL in your web browser to use the application.
+This will start the Next.js development server, typically on `http://localhost:9003`.
+
+## Deployment (Remote Access)
+
+This application is configured for easy deployment using **Firebase App Hosting**. This is the recommended way to make your application accessible from anywhere.
+
+1.  **Login to Firebase CLI:**
+    Run this command in your terminal and follow the prompts to log in to your Google account.
+    ```bash
+    firebase login
+    ```
+
+2.  **Deploy the Application:**
+    From the root directory of your project, run the following command:
+    ```bash
+    firebase deploy --only hosting
+    ```
+    Firebase will build your application for production, upload it, and provide you with a public URL (e.g., `https://<your-project-id>.web.app`). Your application is now live and can be accessed remotely.
 
 ## Connecting to Your Hardware (OLT)
 
-The logic for connecting to your physical OLT devices is located in:
-`src/ai/flows/detect-pending-onus.ts`
+The logic for connecting to your physical OLT devices is located in `src/ai/flows/detect-pending-onus.ts`.
 
 This file contains the code to communicate with your OLTs using the SNMP protocol to auto-detect new ONUs. The IP address and SNMP community string for each OLT are pulled from the data you enter in the "OLT Management" page of the application. The system is designed to use different SNMP OIDs based on the "Brand" you select for each OLT, with support for major brands like Huawei, ZTE, and Fiberhome.
