@@ -72,7 +72,7 @@ export default function CustomersPage() {
   const { role } = useUser();
   const { toast } = useToast();
 
-  const canManage = role === 'Admin' || role === 'Technician';
+  const canManage = role === 'Admin' || role === 'Boss';
 
   const customersQuery = useMemoFirebase(() => {
     if (!firestore || !canManage) return null;
@@ -320,3 +320,5 @@ export default function CustomersPage() {
     </>
   );
 }
+
+    

@@ -21,7 +21,7 @@
         },
         "role": {
           "type": "string",
-          "description": "The role of the user, determining their access permissions. (e.g., Admin, Technician, Customer)"
+          "description": "The role of the user, determining their access permissions. (e.g., Admin, Boss, Customer)"
         },
         "contactPhone": {
           "type": "string",
@@ -525,17 +525,17 @@
         }
       },
       {
-        "path": "/roles_technician/{userId}",
+        "path": "/roles_boss/{userId}",
         "definition": {
-          "entityName": "TechnicianRole",
+          "entityName": "BossRole",
           "schema": {
             "$ref": "#/backend/entities/User"
           },
-          "description": "Dedicated collection for identifying Technician users. The existence of a document at `/roles_technician/{request.auth.uid}` grants global technician privileges via security rules. This enables robust DBAC using existence checks, not custom claims.",
+          "description": "Dedicated collection for identifying Boss users. The existence of a document at `/roles_boss/{request.auth.uid}` grants global technician privileges via security rules. This enables robust DBAC using existence checks, not custom claims.",
           "params": [
             {
               "name": "userId",
-              "description": "The Firebase Authentication UID of the technician."
+              "description": "The Firebase Authentication UID of the boss."
             }
           ]
         }
@@ -547,7 +547,7 @@
           "schema": {
             "$ref": "#/backend/entities/OLT"
           },
-          "description": "Manages Optical Line Terminal (OLT) devices. Access is restricted to Admin and Technician roles. Read access for specific OLTs might be granted to customers if denormalized details are included in customer-facing documents.",
+          "description": "Manages Optical Line Terminal (OLT) devices. Access is restricted to Admin and Boss roles. Read access for specific OLTs might be granted to customers if denormalized details are included in customer-facing documents.",
           "params": [
             {
               "name": "oltId",
@@ -563,7 +563,7 @@
           "schema": {
             "$ref": "#/backend/entities/InternetPackage"
           },
-          "description": "Defines available internet service packages. Managed by Admin roles. Read-only access for Technician and Customer roles (for viewing available packages).",
+          "description": "Defines available internet service packages. Managed by Admin roles. Read-only access for Boss and Customer roles (for viewing available packages).",
           "params": [
             {
               "name": "packageId",
@@ -579,7 +579,7 @@
           "schema": {
             "$ref": "#/backend/entities/Customer"
           },
-          "description": "Stores detailed customer information. Includes denormalized 'linkedAuthId' (Firebase Auth UID) to enable customers to access their own data securely and independently, supporting QAPs for customer-specific queries. Admins and Technicians have full management access.",
+          "description": "Stores detailed customer information. Includes denormalized 'linkedAuthId' (Firebase Auth UID) to enable customers to access their own data securely and independently, supporting QAPs for customer-specific queries. Admins and Boss roles have full management access.",
           "params": [
             {
               "name": "customerId",
@@ -627,7 +627,7 @@
           "schema": {
             "$ref": "#/backend/entities/ActivityLog"
           },
-          "description": "Records system-wide user actions and significant events for auditing. Primarily read-only for Admin and Technician roles, with write operations typically handled by Cloud Functions or Admin SDK to ensure data integrity. No authorization dependencies on other documents.",
+          "description": "Records system-wide user actions and significant events for auditing. Primarily read-only for Admin and Boss roles, with write operations typically handled by Cloud Functions or Admin SDK to ensure data integrity. No authorization dependencies on other documents.",
           "params": [
             {
               "name": "logId",
@@ -643,7 +643,7 @@
           "schema": {
             "$ref": "#/backend/entities/NetworkAlarm"
           },
-          "description": "Stores critical network alarms and events. Read/write access for Admin and Technician roles (e.g., to acknowledge/resolve alarms). Alarm generation is primarily via Cloud Functions. Includes denormalized 'entityType' and 'entityId' for clarity. No direct authorization dependencies for resolution, as `resolvedByUserId` directly links to the user.",
+          "description": "Stores critical network alarms and events. Read/write access for Admin and Boss roles (e.g., to acknowledge/resolve alarms). Alarm generation is primarily via Cloud Functions. Includes denormalized 'entityType' and 'entityId' for clarity. No direct authorization dependencies for resolution, as `resolvedByUserId` directly links to the user.",
           "params": [
             {
               "name": "alarmId",
@@ -653,6 +653,7 @@
         }
       }
     ],
-    "reasoning": "The Firestore structure is designed following the core principles of Authorization Independence, Clarity of Intent, DBAC, and QAPs. The primary strategy for achieving Authorization Independence and supporting Queryable Authorization Patterns (QAPs) is through strategic denormalization and structural segregation.\n\n1.  **Authorization Independence (Denormalization):**\n    *   **User Roles:** Global roles (Admin, Technician) are managed through dedicated top-level collections (`/roles_admin/{userId}`, `/roles_technician/{userId}`). The existence of a document in these collections indicates the user's role. This allows Firebase Security Rules to perform `exists()` checks, which are atomic and do not require fetching the user's main profile document or relying on potentially complex `get()` calls to determine access. This greatly simplifies rule logic and improves performance.\n    *   **Customer Data Linkage:** For customers to access their own data, the `Customer` document (`/customers/{customerId}`) includes a `linkedAuthId` field, which stores the Firebase Authentication UID of the customer's login account. This explicitly links a customer's business record to their authentication identity.\n    *   **Customer-Owned Child Data (ONU, Invoice):** For documents like `ONU`s (`/onus/{onuId}`) and `Invoice`s (`/invoices/{invoiceId}`), the `customerId` (referencing the associated customer record) is already part of the schema. Crucially, the `customerLinkedAuthId` (denormalized from the corresponding `Customer` document's `linkedAuthId`) is added to each `ONU` and `Invoice` document. This enables security rules to directly check `request.auth.uid == resource.data.customerLinkedAuthId` without needing to perform a `get()` operation on the parent `Customer` document, thus ensuring authorization independence and atomicity. This is vital for secure and efficient `list` operations.\n\n2.  **QAPs (Queryable Authorization Patterns):**\n    *   **Global Access (Admin/Technician):** Admin and Technician roles, identified by the `exists()` checks on `/roles_admin/{userId}` and `/roles_technician/{userId}`, will have broad `list` and `get` access to collections like `olts`, `internetPackages`, `customers`, `onus`, `invoices`, `activityLogs`, and `networkAlarms`. This inherently supports QAPs as rules simply check the authenticated user's global role, not specific document content, allowing unrestricted queries (within their role scope) on these collections.\n    *   **Customer Self-Service:**\n        *   A customer can query their own `Customer` profile using `db.collection('customers').where('linkedAuthId', '==', request.auth.uid)`. The security rule `allow read: if request.auth.uid == resource.data.linkedAuthId;` directly supports this QAP.\n        *   A customer can query their own `ONU`s using `db.collection('onus').where('customerLinkedAuthId', '==', request.auth.uid)`. The security rule `allow read: if request.auth.uid == resource.data.customerLinkedAuthId;` directly supports this QAP.\n        *   A customer can query their own `Invoice`s using `db.collection('invoices').where('customerLinkedAuthId', '==', request.auth.uid)`. The security rule `allow read: if request.auth.uid == resource.data.customerLinkedAuthId;` directly supports this QAP.\n\n3.  **Structural Segregation:** Each collection (`users`, `roles_admin`, `roles_technician`, `olts`, `internetPackages`, `customers`, `onus`, `invoices`, `activityLogs`, `networkAlarms`) is designed to hold documents with a homogeneous security posture. For instance, `/activityLogs` is primarily read-only for system administrators, while `/onus` has different read/write rules for technicians vs. read-only for customers. This segregation minimizes complexity in security rules, as rules can be applied at the collection level without intricate conditional logic to differentiate between document types or access levels within the same collection.\n\n4.  **Clarity of Intent and DBAC:** The naming conventions (`{userId}`, `{customerId}`, `linkedAuthId`) are explicit. Roles are stored in the database (DBAC), using dedicated collections for global roles and fields within documents for entity-specific ownership. This makes authorization logic clear and debuggable."
+    "reasoning": "The Firestore structure is designed following the core principles of Authorization Independence, Clarity of Intent, DBAC, and QAPs. The primary strategy for achieving Authorization Independence and supporting Queryable Authorization Patterns (QAPs) is through strategic denormalization and structural segregation.\n\n1.  **Authorization Independence (Denormalization):**\n    *   **User Roles:** Global roles (Admin, Boss) are managed through dedicated top-level collections (`/roles_admin/{userId}`, `/roles_boss/{userId}`). The existence of a document in these collections indicates the user's role. This allows Firebase Security Rules to perform `exists()` checks, which are atomic and do not require fetching the user's main profile document or relying on potentially complex `get()` calls to determine access. This greatly simplifies rule logic and improves performance.\n    *   **Customer Data Linkage:** For customers to access their own data, the `Customer` document (`/customers/{customerId}`) includes a `linkedAuthId` field, which stores the Firebase Authentication UID of the customer's login account. This explicitly links a customer's business record to their authentication identity.\n    *   **Customer-Owned Child Data (ONU, Invoice):** For documents like `ONU`s (`/onus/{onuId}`) and `Invoice`s (`/invoices/{invoiceId}`), the `customerId` (referencing the associated customer record) is already part of the schema. Crucially, the `customerLinkedAuthId` (denormalized from the corresponding `Customer` document's `linkedAuthId`) is added to each `ONU` and `Invoice` document. This enables security rules to directly check `request.auth.uid == resource.data.customerLinkedAuthId` without needing to perform a `get()` operation on the parent `Customer` document, thus ensuring authorization independence and atomicity. This is vital for secure and efficient `list` operations.\n\n2.  **QAPs (Queryable Authorization Patterns):**\n    *   **Global Access (Admin/Boss):** Admin and Boss roles, identified by the `exists()` checks on `/roles_admin/{userId}` and `/roles_boss/{userId}`, will have broad `list` and `get` access to collections like `olts`, `internetPackages`, `customers`, `onus`, `invoices`, `activityLogs`, and `networkAlarms`. This inherently supports QAPs as rules simply check the authenticated user's global role, not specific document content, allowing unrestricted queries (within their role scope) on these collections.\n    *   **Customer Self-Service:**\n        *   A customer can query their own `Customer` profile using `db.collection('customers').where('linkedAuthId', '==', request.auth.uid)`. The security rule `allow read: if request.auth.uid == resource.data.linkedAuthId;` directly supports this QAP.\n        *   A customer can query their own `ONU`s using `db.collection('onus').where('customerLinkedAuthId', '==', request.auth.uid)`. The security rule `allow read: if request.auth.uid == resource.data.customerLinkedAuthId;` directly supports this QAP.\n        *   A customer can query their own `Invoice`s using `db.collection('invoices').where('customerLinkedAuthId', '==', request.auth.uid)`. The security rule `allow read: if request.auth.uid == resource.data.customerLinkedAuthId;` directly supports this QAP.\n\n3.  **Structural Segregation:** Each collection (`users`, `roles_admin`, `roles_boss`, `olts`, `internetPackages`, `customers`, `onus`, `invoices`, `activityLogs`, `networkAlarms`) is designed to hold documents with a homogeneous security posture. For instance, `/activityLogs` is primarily read-only for system administrators, while `/onus` has different read/write rules for technicians vs. read-only for customers. This segregation minimizes complexity in security rules, as rules can be applied at the collection level without intricate conditional logic to differentiate between document types or access levels within the same collection.\n\n4.  **Clarity of Intent and DBAC:** The naming conventions (`{userId}`, `{customerId}`, `linkedAuthId`) are explicit. Roles are stored in the database (DBAC), using dedicated collections for global roles and fields within documents for entity-specific ownership. This makes authorization logic clear and debuggable."
   }
 }
+    

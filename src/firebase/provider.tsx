@@ -94,7 +94,7 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
 
           // Fetch role
           const adminRef = doc(firestore, 'roles_admin', firebaseUser.uid);
-          const techRef = doc(firestore, 'roles_technician', firebaseUser.uid);
+          const bossRef = doc(firestore, 'roles_boss', firebaseUser.uid);
 
           try {
               const adminDoc = await getDoc(adminRef);
@@ -103,9 +103,9 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
                   return;
               }
 
-              const techDoc = await getDoc(techRef);
-              if (techDoc.exists()) {
-                  setUserAuthState(prev => ({ ...prev, role: 'Technician', isRoleLoading: false }));
+              const bossDoc = await getDoc(bossRef);
+              if (bossDoc.exists()) {
+                  setUserAuthState(prev => ({ ...prev, role: 'Boss', isRoleLoading: false }));
                   return;
               }
               // default to customer
@@ -217,3 +217,5 @@ export const useUser = (): UserHookResult => {
   const { user, isUserLoading, userError, role, isRoleLoading } = useFirebase();
   return { user, isUserLoading, userError, role, isRoleLoading };
 };
+
+    

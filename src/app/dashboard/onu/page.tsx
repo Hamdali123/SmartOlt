@@ -79,7 +79,7 @@ export default function OnuPage() {
   const { role } = useUser();
   const { toast } = useToast();
 
-  const canManage = role === 'Admin' || role === 'Technician';
+  const canManage = role === 'Admin' || role === 'Boss';
 
   const onusQuery = useMemoFirebase(() => {
     if (!firestore || !canManage) return null;
@@ -343,3 +343,5 @@ export default function OnuPage() {
     </>
   );
 }
+
+    

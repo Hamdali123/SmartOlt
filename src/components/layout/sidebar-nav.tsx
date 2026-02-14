@@ -24,14 +24,14 @@ import { Logo } from '@/components/icons';
 import { useUser } from '@/firebase';
 
 const navItems = [
-  { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard', roles: ['Admin', 'Technician', 'Customer'] },
-  { href: '/dashboard/olt', icon: TowerControl, label: 'OLT Management', roles: ['Admin', 'Technician'] },
-  { href: '/dashboard/onu', icon: Wifi, label: 'ONU Management', roles: ['Admin', 'Technician'] },
-  { href: '/dashboard/customers', icon: Users, label: 'Customers', roles: ['Admin', 'Technician'] },
+  { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard', roles: ['Admin', 'Boss', 'Customer'] },
+  { href: '/dashboard/olt', icon: TowerControl, label: 'OLT Management', roles: ['Admin', 'Boss'] },
+  { href: '/dashboard/onu', icon: Wifi, label: 'ONU Management', roles: ['Admin', 'Boss'] },
+  { href: '/dashboard/customers', icon: Users, label: 'Customers', roles: ['Admin', 'Boss'] },
   { href: '/dashboard/packages', icon: PackageIcon, label: 'Packages', roles: ['Admin'] },
   { href: '/dashboard/billing', icon: DollarSign, label: 'Billing', roles: ['Admin', 'Customer'] },
-  { href: '/dashboard/monitoring', icon: BrainCircuit, label: 'Predictive Monitoring', roles: ['Admin', 'Technician'] },
-  { href: '/dashboard/settings', icon: Settings, label: 'Settings', roles: ['Admin', 'Technician', 'Customer'] },
+  { href: '/dashboard/monitoring', icon: BrainCircuit, label: 'Predictive Monitoring', roles: ['Admin', 'Boss'] },
+  { href: '/dashboard/settings', icon: Settings, label: 'Settings', roles: ['Admin', 'Boss', 'Customer'] },
 ];
 
 export function SidebarNav() {
@@ -94,3 +94,5 @@ export function SidebarNav() {
     </Sidebar>
   );
 }
+
+    

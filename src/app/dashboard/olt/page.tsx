@@ -69,7 +69,7 @@ export default function OltPage() {
   const { role } = useUser();
   const { toast } = useToast();
 
-  const canManage = role === 'Admin' || role === 'Technician';
+  const canManage = role === 'Admin' || role === 'Boss';
 
   const oltsQuery = useMemoFirebase(() => {
     if (!firestore || !canManage) return null;
@@ -275,3 +275,5 @@ export default function OltPage() {
     </>
   );
 }
+
+    

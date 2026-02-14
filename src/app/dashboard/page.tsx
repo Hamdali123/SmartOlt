@@ -13,7 +13,7 @@ export default function DashboardPage() {
   const firestore = useFirestore();
   const { role, isRoleLoading } = useUser();
 
-  const canViewAllStats = role === 'Admin' || role === 'Technician';
+  const canViewAllStats = role === 'Admin' || role === 'Boss';
 
   const oltsQuery = useMemoFirebase(() => (firestore && canViewAllStats) ? collection(firestore, 'olts') : null, [firestore, canViewAllStats]);
   const onusQuery = useMemoFirebase(() => (firestore && canViewAllStats) ? collection(firestore, 'onus') : null, [firestore, canViewAllStats]);
@@ -56,3 +56,5 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    

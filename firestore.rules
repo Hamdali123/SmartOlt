@@ -3,7 +3,7 @@
  *
  * ## Core Philosophy
  * This ruleset enforces a Database-Based Access Control (DBAC) model combined with
- * strict user ownership. Global roles (Admin, Technician) are managed in dedicated
+ * strict user ownership. Global roles (Admin, Boss) are managed in dedicated
  * collections, granting broad access to operational data. Customers, however, are
  * restricted to viewing only their own specific documents (profile, devices, invoices).
  * This model prioritizes secure, queryable access patterns and authorization independence.
@@ -11,18 +11,18 @@
  * ## Data Structure
  * The data is organized into top-level collections representing distinct entities
  * (e.g., /users, /customers, /olts). There is no deep nesting of user data, which
- * simplifies rule logic. Roles are explicitly managed in `/roles_admin` and `/roles_technician`
+ * simplifies rule logic. Roles are explicitly managed in `/roles_admin` and `/roles_boss`
  * collections, making role checks fast and efficient.
  *
  * ## Key Security Decisions
- * - **Admin & Technician Roles**: A user's role is determined by the existence of a document
- *   in `/roles_admin/{userId}` or `/roles_technician/{userId}`. This is checked using
+ * - **Admin & Boss Roles**: A user's role is determined by the existence of a document
+ *   in `/roles_admin/{userId}` or `/roles_boss/{userId}`. This is checked using
  *   the `exists()` function, avoiding slower `get()` calls.
  * - **Customer Data Access**: Customers access their data via a denormalized `linkedAuthId` or
  *   `customerLinkedAuthId` field on documents in the `/customers`, `/onus`, and `/invoices`
  *   collections. This enables secure and performant queries for a customer's own data
  *   without exposing data belonging to others.
- * - **Write Restrictions**: Most write operations are restricted to Admin or Technician roles.
+ * - **Write Restrictions**: Most write operations are restricted to Admin or Boss roles.
  *   Customers cannot modify their own data directly (e.g., invoices, service status),
  *   which must be done by staff. The only exception is a user managing their own profile
  *   in the `/users` collection.
@@ -68,18 +68,18 @@ service cloud.firestore {
     }
 
     /**
-     * Checks if the currently authenticated user has a Technician role.
-     * Roles are managed by document existence in the `/roles_technician` collection.
+     * Checks if the currently authenticated user has a Boss role.
+     * Roles are managed by document existence in the `/roles_boss` collection.
      */
-    function isTechnician() {
-      return exists(/databases/$(database)/documents/roles_technician/$(request.auth.uid));
+    function isBoss() {
+      return exists(/databases/$(database)/documents/roles_boss/$(request.auth.uid));
     }
 
     /**
-     * Checks if the user is either an Admin or a Technician.
+     * Checks if the user is either an Admin or a Boss.
      */
-    function isAdminOrTechnician() {
-      return isAdmin() || isTechnician();
+    function isAdminOrBoss() {
+      return isAdmin() || isBoss();
     }
 
     /**
@@ -126,13 +126,13 @@ service cloud.firestore {
     }
 
     /**
-     * @description Manages Technician role assignments. Only Admins can modify these roles.
-     * @path /roles_technician/{userId}
-     * @allow (create) An Admin adding a new Technician: `auth.uid` has an Admin role, creating `/roles_technician/new_tech_uid`.
-     * @deny (create) A Technician trying to add another Technician.
-     * @principle Enforces strict privilege control; only administrators can manage technician roles.
+     * @description Manages Boss role assignments. Only Admins can modify these roles.
+     * @path /roles_boss/{userId}
+     * @allow (create) An Admin adding a new Boss: `auth.uid` has an Admin role, creating `/roles_boss/new_boss_uid`.
+     * @deny (create) A Boss trying to add another Boss.
+     * @principle Enforces strict privilege control; only administrators can manage boss roles.
      */
-    match /roles_technician/{userId} {
+    match /roles_boss/{userId} {
       allow get, list: if isAdmin();
       allow create, update, delete: if isAdmin() && resource != null || request.resource != null; // Ensure existence for update/delete
     }
@@ -142,23 +142,23 @@ service cloud.firestore {
     // -------------------------------------------------------------------------
 
     /**
-     * @description Manages Optical Line Terminal (OLT) devices. Full access is restricted to Admins and Technicians.
+     * @description Manages Optical Line Terminal (OLT) devices. Full access is restricted to Admins and Bosses.
      * @path /olts/{oltId}
-     * @allow (create) An Admin or Technician adding a new OLT device.
+     * @allow (create) An Admin or Boss adding a new OLT device.
      * @deny (get) A customer or unauthenticated user trying to read OLT data.
      * @principle Secures critical network infrastructure data to authorized staff roles.
      */
     match /olts/{oltId} {
-      allow get, list: if isAdminOrTechnician();
-      allow create: if isAdminOrTechnician();
-      allow update, delete: if isAdminOrTechnician() && resource != null;
+      allow get, list: if isAdminOrBoss();
+      allow create: if isAdminOrBoss();
+      allow update, delete: if isAdminOrBoss() && resource != null;
     }
 
     /**
-     * @description Defines internet packages. Admins manage them, while Technicians and Customers can read them.
+     * @description Defines internet packages. Admins manage them, while Bosses and Customers can read them.
      * @path /internetPackages/{packageId}
      * @allow (list) Any authenticated user (including customers) listing available packages.
-     * @deny (create) A Technician trying to create a new internet package.
+     * @deny (create) A Boss trying to create a new internet package.
      * @principle Allows public read for service discovery but restricts sensitive business configuration to Admins.
      */
     match /internetPackages/{packageId} {
@@ -168,45 +168,45 @@ service cloud.firestore {
     }
 
     /**
-     * @description Manages customer data. Admins/Technicians have full access. Customers can read their own profile.
+     * @description Manages customer data. Admins/Bosses have full access. Customers can read their own profile.
      * @path /customers/{customerId}
      * @allow (get) A customer reading their own data: `request.auth.uid == resource.data.linkedAuthId`.
      * @deny (list) A customer trying to list all other customers in the database.
      * @principle Combines role-based access for staff with ownership-based access for customers.
      */
     match /customers/{customerId} {
-      allow get: if isAdminOrTechnician() || (isSignedIn() && request.auth.uid == resource.data.linkedAuthId);
-      allow list: if isAdminOrTechnician() || isSignedIn(); // A customer query must be constrained. The get rule enforces document-level access.
-      allow create: if isAdminOrTechnician();
-      allow update, delete: if isAdminOrTechnician() && resource != null;
+      allow get: if isAdminOrBoss() || (isSignedIn() && request.auth.uid == resource.data.linkedAuthId);
+      allow list: if isAdminOrBoss() || isSignedIn(); // A customer query must be constrained. The get rule enforces document-level access.
+      allow create: if isAdminOrBoss();
+      allow update, delete: if isAdminOrBoss() && resource != null;
     }
 
     /**
-     * @description Manages Optical Network Units (ONUs). Admins/Technicians have full access. Customers can read their assigned ONU's data.
+     * @description Manages Optical Network Units (ONUs). Admins/Bosses have full access. Customers can read their assigned ONU's data.
      * @path /onus/{onuId}
      * @allow (get) A customer reading their own ONU status: `request.auth.uid == resource.data.customerLinkedAuthId`.
      * @deny (update) A customer trying to change their ONU's status.
      * @principle Secures device data using denormalized ownership fields for efficient, secure customer access.
      */
     match /onus/{onuId} {
-      allow get: if isAdminOrTechnician() || (isSignedIn() && request.auth.uid == resource.data.customerLinkedAuthId);
-      allow list: if isAdminOrTechnician() || isSignedIn(); // A customer query must be constrained. The get rule enforces document-level access.
-      allow create: if isAdminOrTechnician();
-      allow update, delete: if isAdminOrTechnician() && resource != null;
+      allow get: if isAdminOrBoss() || (isSignedIn() && request.auth.uid == resource.data.customerLinkedAuthId);
+      allow list: if isAdminOrBoss() || isSignedIn(); // A customer query must be constrained. The get rule enforces document-level access.
+      allow create: if isAdminOrBoss();
+      allow update, delete: if isAdminOrBoss() && resource != null;
     }
 
     /**
-     * @description Manages invoices. Admins/Technicians have full access. Customers can read their own invoices.
+     * @description Manages invoices. Admins/Bosses have full access. Customers can read their own invoices.
      * @path /invoices/{invoiceId}
      * @allow (get) A customer reading their own invoice: `request.auth.uid == resource.data.customerLinkedAuthId`.
      * @deny (create) A customer trying to create their own invoice.
      * @principle Secures financial data using denormalized ownership fields for efficient, secure customer access.
      */
     match /invoices/{invoiceId} {
-      allow get: if isAdminOrTechnician() || (isSignedIn() && request.auth.uid == resource.data.customerLinkedAuthId);
-      allow list: if isAdminOrTechnician() || isSignedIn(); // A customer query must be constrained. The get rule enforces document-level access.
-      allow create: if isAdminOrTechnician();
-      allow update, delete: if isAdminOrTechnician() && resource != null;
+      allow get: if isAdminOrBoss() || (isSignedIn() && request.auth.uid == resource.data.customerLinkedAuthId);
+      allow list: if isAdminOrBoss() || isSignedIn(); // A customer query must be constrained. The get rule enforces document-level access.
+      allow create: if isAdminOrBoss();
+      allow update, delete: if isAdminOrBoss() && resource != null;
     }
 
     // -------------------------------------------------------------------------
@@ -216,28 +216,30 @@ service cloud.firestore {
     /**
      * @description Stores audit logs. Read-only for staff. Writes must be done by a backend service.
      * @path /activityLogs/{logId}
-     * @allow (get) An Admin or Technician viewing a specific log entry.
+     * @allow (get) An Admin or Boss viewing a specific log entry.
      * @deny (create) Any client-side user (Admin included) trying to write a log. This protects audit trail integrity.
      * @principle Enforces data integrity by making a collection immutable from the client-side.
      */
     match /activityLogs/{logId} {
-      allow get, list: if isAdminOrTechnician();
+      allow get, list: if isAdminOrBoss();
       allow create: if false;
       allow update: if false;
       allow delete: if false;
     }
 
     /**
-     * @description Manages network alarms. Admins and Technicians have full read/write access to manage alarms.
+     * @description Manages network alarms. Admins and Bosses have full read/write access to manage alarms.
      * @path /networkAlarms/{alarmId}
-     * @allow (update) A Technician acknowledging or resolving an active network alarm.
+     * @allow (update) A Boss acknowledging or resolving an active network alarm.
      * @deny (get) A customer trying to read network alarm data.
      * @principle Secures operational event data to authorized staff for system management.
      */
     match /networkAlarms/{alarmId} {
-      allow get, list: if isAdminOrTechnician();
-      allow create: if isAdminOrTechnician();
-      allow update, delete: if isAdminOrTechnician() && resource != null;
+      allow get, list: if isAdminOrBoss();
+      allow create: if isAdminOrBoss();
+      allow update, delete: if isAdminOrBoss() && resource != null;
     }
   }
 }
+
+    
