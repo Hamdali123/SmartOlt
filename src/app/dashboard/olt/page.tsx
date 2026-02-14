@@ -24,8 +24,9 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
-import { MoreHorizontal, PlusCircle, Loader2 } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, Loader2, Link as LinkIcon } from 'lucide-react';
 import { useFirestore, useCollection, useMemoFirebase, type WithId, useUser, FirestorePermissionError, errorEmitter } from '@/firebase';
 import { collection, doc, deleteDoc } from 'firebase/firestore';
 import type { Olt } from '@/lib/definitions';
@@ -42,6 +43,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
+import { testOltConnectionAction } from '@/app/actions';
 
 const getStatusBadge = (status: Olt['status']) => {
   switch (status) {
@@ -61,6 +63,7 @@ export default function OltPage() {
   const [oltToEdit, setOltToEdit] = useState<WithId<Olt> | null>(null);
   const [oltToDelete, setOltToDelete] = useState<WithId<Olt> | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [testingOltId, setTestingOltId] = useState<string | null>(null);
 
   const firestore = useFirestore();
   const { role } = useUser();
@@ -83,6 +86,25 @@ export default function OltPage() {
   const handleOpenEditForm = (olt: WithId<Olt>) => {
     setOltToEdit(olt);
     setFormOpen(true);
+  };
+
+  const handleTestConnection = async (olt: WithId<Olt>) => {
+    setTestingOltId(olt.id);
+    const result = await testOltConnectionAction(olt.id);
+    setTestingOltId(null);
+    
+    if (result.data?.success) {
+      toast({
+        title: 'Connection Successful',
+        description: result.data.message,
+      });
+    } else {
+      toast({
+        variant: 'destructive',
+        title: 'Connection Failed',
+        description: result.data?.message || result.errorMessage,
+      });
+    }
   };
 
   const handleDeleteOlt = () => {
@@ -187,6 +209,20 @@ export default function OltPage() {
                           <DropdownMenuContent align="end">
                             <DropdownMenuLabel>Actions</DropdownMenuLabel>
                             <DropdownMenuItem onClick={() => handleOpenEditForm(olt)}>Edit</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleTestConnection(olt)} disabled={!!testingOltId}>
+                               {testingOltId === olt.id ? (
+                                <>
+                                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                  Testing...
+                                </>
+                              ) : (
+                                <>
+                                   <LinkIcon className="mr-2 h-4 w-4" />
+                                   Test Connection
+                                </>
+                              )}
+                            </DropdownMenuItem>
+                            {role === 'Admin' && <DropdownMenuSeparator />}
                             {role === 'Admin' && <DropdownMenuItem className="text-destructive" onClick={() => setOltToDelete(olt)}>Delete</DropdownMenuItem>}
                           </DropdownMenuContent>
                         </DropdownMenu>

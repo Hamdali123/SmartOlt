@@ -2,6 +2,7 @@
 
 import { predictNetworkOutage, type PredictNetworkOutageOutput, type PredictNetworkOutageInput } from '@/ai/flows/predict-network-outage';
 import { detectPendingOnus, type DetectedOnu } from '@/ai/flows/detect-pending-onus';
+import { testOltConnection, type TestConnectionOutput } from '@/ai/flows/test-olt-connection';
 import { z } from 'zod';
 
 const PredictInputSchema = z.object({
@@ -19,6 +20,11 @@ export type PredictionState = {
 export type AutoDetectState = {
     errorMessage?: string;
     data?: DetectedOnu[];
+}
+
+export type TestConnectionState = {
+    errorMessage?: string;
+    data?: TestConnectionOutput;
 }
 
 export async function getOutagePrediction(prevState: PredictionState, formData: FormData): Promise<PredictionState> {
@@ -53,6 +59,21 @@ export async function detectPendingOnusAction(): Promise<AutoDetectState> {
         console.error("Auto-detect flow failed:", e);
         return {
             errorMessage: 'Auto-detection failed. Could not connect to the backend service.',
+        }
+    }
+}
+
+export async function testOltConnectionAction(oltId: string): Promise<TestConnectionState> {
+    if (!oltId) {
+        return { errorMessage: 'OLT ID is required.' };
+    }
+    try {
+        const result = await testOltConnection(oltId);
+        return { data: result };
+    } catch (e) {
+        console.error("Test connection flow failed:", e);
+        return {
+            errorMessage: 'Test connection failed. An unexpected error occurred on the server.',
         }
     }
 }
